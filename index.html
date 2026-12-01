@@ -1,0 +1,514 @@
+EPSON風 電子黒板（ツリーフォルダ管理対応）
+
+
+
+
+
+:root {
+--toolbar-bg: #26292e;
+--toolbar-border: #3e4249;
+--accent: #0078d4;
+--text-light: #f3f4f6;
+--sidebar-bg: #1e2024;
+}
+* { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+body, html {
+margin: 0; padding: 0; width: 100%; height: 100%;
+overflow: hidden; font-family: "Meiryo", "Hiragino Sans", sans-serif;
+background: #143625;
+}
+#top-bar {
+position: fixed; top: 0; left: 0; right: 0; height: 46px;
+background: var(--toolbar-bg); color: var(--text-light);
+display: flex; align-items: center; justify-content: space-between;
+padding: 0 12px; z-index: 100; border-bottom: 1px solid var(--toolbar-border);
+}
+.top-left, .top-right { display: flex; align-items: center; gap: 8px; }
+#breadcrumb { font-size: 13px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+.btn {
+background: #353941; color: #fff; border: 1px solid #4b505b;
+padding: 5px 10px; border-radius: 6px; cursor: pointer;
+display: inline-flex; align-items: center; gap: 5px; font-size: 12px;
+}
+.btn:hover { background: #454a54; }
+.btn-primary { background: var(--accent); border-color: #1084e0; }
+#sidebar {
+position: fixed; top: 46px; left: 0; bottom: 0; width: 270px;
+background: var(--sidebar-bg); color: var(--text-light);
+border-right: 1px solid var(--toolbar-border); z-index: 90;
+display: flex; flex-direction: column; transition: transform 0.25s ease;
+}
+#sidebar.closed { transform: translateX(-100%); }
+.sidebar-actions {
+padding: 10px; display: flex; gap: 6px; border-bottom: 1px solid var(--toolbar-border);
+}
+#tree-container { flex: 1; overflow-y: auto; padding: 8px; font-size: 13px; }
+.tree-item {
+display: flex; align-items: center; justify-content: space-between;
+padding: 6px 8px; border-radius: 5px; cursor: pointer; margin-bottom: 2px;
+}
+.tree-item:hover { background: #2d3139; }
+.tree-item.active { background: #005a9e; font-weight: bold; }
+.tree-label { display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.tree-children { padding-left: 16px; border-left: 1px dashed #4b5563; margin-left: 8px; }
+.item-del { opacity: 0.5; padding: 2px; }
+.item-del:hover { opacity: 1; color: #f87171; }
+#canvas-wrapper {
+position: fixed; top: 46px; left: 0; right: 0; bottom: 0;
+display: flex; align-items: center; justify-content: center;
+}
+#epson-toolbar {
+position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+background: var(--toolbar-bg); border: 2px solid #525866;
+border-radius: 14px; padding: 6px 10px;
+display: flex; align-items: center; gap: 6px; z-index: 95;
+box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+}
+#drag-handle { cursor: grab; color: #9ca3af; padding: 4px; display: flex; align-items: center; }
+.divider { width: 1px; height: 28px; background: #4b5563; margin: 0 2px; }
+.tool-btn {
+width: 40px; height: 40px; border-radius: 8px; border: 2px solid transparent;
+background: #353941; color: #fff; cursor: pointer;
+display: flex; align-items: center; justify-content: center; position: relative;
+}
+.tool-btn:hover { background: #464b55; }
+.tool-btn.active { border-color: #38bdf8; background: #1e3a5f; }
+.pen-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; }
+.size-dot-s { width: 7px; height: 7px; border-radius: 50%; background: #fff; }
+.size-dot-l { width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+#page-controls {
+position: fixed; bottom: 16px; right: 16px;
+background: var(--toolbar-bg); border: 1px solid var(--toolbar-border);
+border-radius: 10px; padding: 6px 10px; color: #fff;
+display: flex; align-items: center; gap: 8px; z-index: 95; font-size: 13px;
+}
+#shade-overlay {
+position: fixed; top: 46px; left: 0; right: 0; height: 0%;
+background: #111827; border-bottom: 6px solid #f59e0b;
+z-index: 80; display: none; cursor: ns-resize;
+}
+#shade-handle {
+position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%);
+background: #f59e0b; color: #000; font-size: 11px; font-weight: bold;
+padding: 2px 12px; border-radius: 10px;
+}
+
+
+ フォルダ
+読み込み中...
+
+
+
+背景: 黒板(緑)
+背景: ホワイトボード
+背景: ブラック
+
+
+ 画像挿入
+ PNG保存
+ 全ページPDF
+
+ フォルダ
+ 新規黒板
+
+
+▲▼ ドラッグで開閉
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+1 / 1
+
+
+lucide.createIcons();
+const db = new Dexie("EpsonBlackboardDB");
+db.version(1).stores({
+items: "id, parentId, type, name, updatedAt"
+});
+let items = [];
+let currentBoardId = null;
+let selectedFolderId = null;
+let pages = [null];
+let currentPageIndex = 0;
+let currentBgColor = "#143625";
+const canvas = new fabric.Canvas('board-canvas', {
+isDrawingMode: true,
+width: window.innerWidth,
+height: window.innerHeight - 46,
+backgroundColor: currentBgColor
+});
+let currentColor = "#ffffff";
+let currentWidth = 3;
+let isMarker = false;
+let isEraser = false;
+function updateBrush() {
+canvas.isDrawingMode = true;
+const brush = new fabric.PencilBrush(canvas);
+if (isEraser) {
+brush.color = currentBgColor;
+brush.width = 28;
+} else if (isMarker) {
+brush.color = "rgba(253, 224, 71, 0.4)";
+brush.width = 22;
+} else {
+brush.color = currentColor;
+brush.width = currentWidth;
+}
+canvas.freeDrawingBrush = brush;
+}
+updateBrush();
+canvas.on('path:created', autoSaveCurrentBoard);
+canvas.on('object:modified', autoSaveCurrentBoard);
+window.addEventListener('resize', () => {
+canvas.setWidth(window.innerWidth);
+canvas.setHeight(window.innerHeight - 46);
+canvas.renderAll();
+});
+function clearActiveTools() {
+document.querySelectorAll('#epson-toolbar .tool-btn').forEach(b => {
+if (!b.id.startsWith('size-')) b.classList.remove('active');
+});
+}
+function setMode(mode) {
+clearActiveTools();
+if (mode === 'select') {
+canvas.isDrawingMode = false;
+document.getElementById('tool-select').classList.add('active');
+}
+}
+function setPen(color) {
+clearActiveTools();
+isMarker = false;
+isEraser = false;
+currentColor = color;
+updateBrush();
+const map = { '#ffffff': 'pen-white', '#ff4d4d': 'pen-red', '#ffeb3b': 'pen-yellow', '#38bdf8': 'pen-blue' };
+if (map[color]) document.getElementById(map[color]).classList.add('active');
+}
+function setMarker() {
+clearActiveTools();
+isMarker = true;
+isEraser = false;
+updateBrush();
+document.getElementById('tool-marker').classList.add('active');
+}
+function setEraser() {
+clearActiveTools();
+isEraser = true;
+isMarker = false;
+updateBrush();
+document.getElementById('tool-eraser').classList.add('active');
+}
+function setSize(size) {
+currentWidth = size;
+document.getElementById('size-small').classList.toggle('active', size === 3);
+document.getElementById('size-large').classList.toggle('active', size === 10);
+if (!isMarker && !isEraser) updateBrush();
+}
+function addShape(type) {
+setMode('select');
+const center = canvas.getCenter();
+let obj;
+if (type === 'rect') {
+obj = new fabric.Rect({ left: center.left - 60, top: center.top - 40, width: 120, height: 80, fill: 'transparent', stroke: currentColor, strokeWidth: currentWidth });
+} else if (type === 'circle') {
+obj = new fabric.Circle({ left: center.left - 50, top: center.top - 50, radius: 50, fill: 'transparent', stroke: currentColor, strokeWidth: currentWidth });
+} else if (type === 'line') {
+obj = new fabric.Line([center.left - 80, center.top, center.left + 80, center.top], { stroke: currentColor, strokeWidth: currentWidth });
+}
+canvas.add(obj);
+canvas.setActiveObject(obj);
+autoSaveCurrentBoard();
+}
+function undo() {
+const objs = canvas.getObjects();
+if (objs.length > 0) {
+canvas.remove(objs[objs.length - 1]);
+autoSaveCurrentBoard();
+}
+}
+function clearPage() {
+if (!confirm("このページの描画をすべて消去しますか？")) return;
+canvas.clear();
+canvas.setBackgroundColor(currentBgColor, canvas.renderAll.bind(canvas));
+autoSaveCurrentBoard();
+}
+function changeBackground(color) {
+currentBgColor = color;
+canvas.setBackgroundColor(color, canvas.renderAll.bind(canvas));
+if (color === '#ffffff' && currentColor === '#ffffff') setPen('#111827');
+if (color !== '#ffffff' && currentColor === '#111827') setPen('#ffffff');
+autoSaveCurrentBoard();
+}
+function insertImageTrigger() { document.getElementById('img-input').click(); }
+function handleImageUpload(e) {
+const file = e.target.files[0];
+if (!file) return;
+const reader = new FileReader();
+reader.onload = function(f) {
+fabric.Image.fromURL(f.target.result, function(img) {
+img.scaleToWidth(Math.min(400, canvas.width * 0.6));
+canvas.centerObject(img);
+canvas.add(img);
+setMode('select');
+canvas.setActiveObject(img);
+autoSaveCurrentBoard();
+});
+};
+reader.readAsDataURL(file);
+e.target.value = '';
+}
+function saveCurrentPageToMemory() {
+pages[currentPageIndex] = canvas.toJSON();
+}
+function loadPageFromMemory(index) {
+currentPageIndex = index;
+const data = pages[index];
+canvas.clear();
+if (data) {
+canvas.loadFromJSON(data, () => {
+canvas.setBackgroundColor(currentBgColor, canvas.renderAll.bind(canvas));
+});
+} else {
+canvas.setBackgroundColor(currentBgColor, canvas.renderAll.bind(canvas));
+}
+document.getElementById('page-indicator').textContent = ${currentPageIndex + 1} / ${pages.length};
+}
+function addPage() {
+saveCurrentPageToMemory();
+pages.push(null);
+loadPageFromMemory(pages.length - 1);
+autoSaveCurrentBoard();
+}
+function prevPage() {
+if (currentPageIndex > 0) {
+saveCurrentPageToMemory();
+loadPageFromMemory(currentPageIndex - 1);
+}
+}
+function nextPage() {
+if (currentPageIndex < pages.length - 1) {
+saveCurrentPageToMemory();
+loadPageFromMemory(currentPageIndex + 1);
+}
+}
+function toggleSidebar() {
+document.getElementById('sidebar').classList.toggle('closed');
+}
+async function initStorage() {
+items = await db.items.toArray();
+if (items.length === 0) {
+const f1 = { id: 'f_init', parentId: null, type: 'folder', name: 'サンプル授業', isOpen: true, updatedAt: Date.now() };
+const b1 = { id: 'b_init', parentId: 'f_init', type: 'board', name: '第1回 板書ノート', bgColor: '#143625', pages: [null], updatedAt: Date.now() };
+await db.items.bulkAdd([f1, b1]);
+items = await db.items.toArray();
+}
+renderTree();
+const firstBoard = items.find(i => i.type === 'board');
+if (firstBoard) openBoard(firstBoard.id);
+}
+function renderTree() {
+const container = document.getElementById('tree-container');
+container.innerHTML = '';
+function buildNodes(parentId) {
+const children = items.filter(i => i.parentId === parentId);
+const wrapper = document.createElement('div');
+if (parentId !== null) wrapper.className = 'tree-children';
+children.forEach(item => {
+const row = document.createElement('div');
+row.className = 'tree-item' + (item.id === currentBoardId || item.id === selectedFolderId ? ' active' : '');
+const iconName = item.type === 'folder' ? (item.isOpen ? 'folder-open' : 'folder') : 'presentation';
+row.innerHTML = <div class="tree-label"> <i data-lucide="${iconName}" size="15"></i> <span>${item.name}</span> </div> <span class="item-del" title="削除"><i data-lucide="x" size="14"></i></span>;
+row.querySelector('.tree-label').onclick = () => {
+if (item.type === 'folder') {
+item.isOpen = !item.isOpen;
+selectedFolderId = item.id;
+db.items.update(item.id, { isOpen: item.isOpen });
+renderTree();
+} else {
+selectedFolderId = item.parentId;
+openBoard(item.id);
+}
+};
+row.querySelector('.item-del').onclick = async (e) => {
+e.stopPropagation();
+if (!confirm(「${item.name}」を削除しますか？)) return;
+await deleteRecursive(item.id);
+items = await db.items.toArray();
+renderTree();
+};
+wrapper.appendChild(row);
+if (item.type === 'folder' && item.isOpen) {
+wrapper.appendChild(buildNodes(item.id));
+}
+});
+return wrapper;
+}
+container.appendChild(buildNodes(null));
+lucide.createIcons();
+}
+async function deleteRecursive(id) {
+const children = items.filter(i => i.parentId === id);
+for (const c of children) await deleteRecursive(c.id);
+await db.items.delete(id);
+}
+async function createNewItem(type) {
+const label = type === 'folder' ? '新しいフォルダ名' : '新しい黒板ノート名';
+const name = prompt(label, type === 'folder' ? '新規フォルダ' : 板書 ${new Date().toLocaleDateString()});
+if (!name) return;
+const newItem = {
+id: ${type}_${Date.now()},
+parentId: selectedFolderId || null,
+type: type,
+name: name,
+isOpen: true,
+bgColor: currentBgColor,
+pages: [null],
+updatedAt: Date.now()
+};
+await db.items.add(newItem);
+items = await db.items.toArray();
+renderTree();
+if (type === 'board') openBoard(newItem.id);
+}
+function openBoard(id) {
+const board = items.find(i => i.id === id);
+if (!board) return;
+currentBoardId = board.id;
+currentBgColor = board.bgColor || '#143625';
+document.getElementById('bg-select').value = currentBgColor;
+pages = board.pages && board.pages.length > 0 ? board.pages : [null];
+loadPageFromMemory(0);
+updateBreadcrumb(board);
+renderTree();
+}
+function updateBreadcrumb(board) {
+const names = [board.name];
+let pid = board.parentId;
+while (pid) {
+const parent = items.find(i => i.id === pid);
+if (parent) { names.unshift(parent.name); pid = parent.parentId; }
+else break;
+}
+document.getElementById('breadcrumb').textContent = names.join('  >  ');
+}
+async function autoSaveCurrentBoard() {
+if (!currentBoardId) return;
+saveCurrentPageToMemory();
+await db.items.update(currentBoardId, {
+pages: pages,
+bgColor: currentBgColor,
+updatedAt: Date.now()
+});
+}
+function exportPNG() {
+const link = document.createElement('a');
+const title = document.getElementById('breadcrumb').textContent.split('>').pop().trim() || 'blackboard';
+link.download = ${title}_P${currentPageIndex + 1}.png;
+link.href = canvas.toDataURL({ format: 'png', multiplier: 2 });
+link.click();
+}
+async function exportPDF() {
+saveCurrentPageToMemory();
+const { jsPDF } = window.jspdf;
+const pdf = new jsPDF({ orientation: 'landscape', unit: 'px', format: [canvas.width, canvas.height] });
+const tempCanvas = new fabric.StaticCanvas(null, { width: canvas.width, height: canvas.height });
+for (let i = 0; i < pages.length; i++) {
+if (i > 0) pdf.addPage([canvas.width, canvas.height], 'landscape');
+await new Promise(resolve => {
+tempCanvas.clear();
+if (pages[i]) {
+tempCanvas.loadFromJSON(pages[i], () => {
+tempCanvas.setBackgroundColor(currentBgColor, () => {
+tempCanvas.renderAll();
+resolve();
+});
+});
+} else {
+tempCanvas.setBackgroundColor(currentBgColor, () => {
+tempCanvas.renderAll();
+resolve();
+});
+}
+});
+const imgData = tempCanvas.toDataURL({ format: 'jpeg', quality: 0.9 });
+pdf.addImage(imgData, 'JPEG', 0, 0, canvas.width, canvas.height);
+}
+const title = document.getElementById('breadcrumb').textContent.split('>').pop().trim() || 'blackboard';
+pdf.save(${title}.pdf);
+}
+function toggleShade() {
+const shade = document.getElementById('shade-overlay');
+const isVisible = shade.style.display === 'block';
+shade.style.display = isVisible ? 'none' : 'block';
+if (!isVisible && shade.style.height === '') shade.style.height = '45%';
+}
+const shadeEl = document.getElementById('shade-overlay');
+let draggingShade = false;
+shadeEl.addEventListener('pointerdown', () => draggingShade = true);
+window.addEventListener('pointermove', (e) => {
+if (!draggingShade) return;
+const h = Math.max(20, Math.min(window.innerHeight - 60, e.clientY - 46));
+shadeEl.style.height = h + 'px';
+});
+window.addEventListener('pointerup', () => draggingShade = false);
+const toolbar = document.getElementById('epson-toolbar');
+const handle = document.getElementById('drag-handle');
+let draggingBar = false, offsetX = 0, offsetY = 0;
+handle.addEventListener('pointerdown', (e) => {
+draggingBar = true;
+const rect = toolbar.getBoundingClientRect();
+offsetX = e.clientX - rect.left;
+offsetY = e.clientY - rect.top;
+toolbar.style.transform = 'none';
+toolbar.style.left = rect.left + 'px';
+toolbar.style.top = rect.top + 'px';
+toolbar.style.bottom = 'auto';
+});
+window.addEventListener('pointermove', (e) => {
+if (!draggingBar) return;
+toolbar.style.left = (e.clientX - offsetX) + 'px';
+toolbar.style.top = (e.clientY - offsetY) + 'px';
+});
+window.addEventListener('pointerup', () => draggingBar = false);
+initStorage();
+
+
