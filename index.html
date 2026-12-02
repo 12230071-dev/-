@@ -1,655 +1,1948 @@
-EPSON風 電子黒板（高機能版）
-
-
-
-
-
-:root {
---toolbar-bg: #26292e;
---toolbar-border: #3e4249;
---accent: #0078d4;
---text-light: #f3f4f6;
---sidebar-bg: #1e2024;
-}
-* { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-body, html {
+Easy Interactive Board
+• { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+html, body {
 margin: 0; padding: 0; width: 100%; height: 100%;
-overflow: hidden; font-family: "Meiryo", "Hiragino Sans", sans-serif;
-background: #143625;
+overflow: hidden; background: #1e293b;
+font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+touch-action: none;
 }
-#top-bar {
-position: fixed; top: 0; left: 0; right: 0; height: 46px;
-background: var(--toolbar-bg); color: var(--text-light);
-display: flex; align-items: center; justify-content: space-between;
-padding: 0 12px; z-index: 100; border-bottom: 1px solid var(--toolbar-border);
+#app { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+canvas {
+position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+display: block;
 }
-.top-left, .top-right { display: flex; align-items: center; gap: 6px; }
-#breadcrumb { font-size: 13px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32vw; }
+#bgCanvas { z-index: 1; }
+#imgCanvas { z-index: 2; }
+#inkCanvas { z-index: 3; }
+#uiCanvas { z-index: 4; }
+.floating-bar {
+position: fixed; z-index: 20;
+background: rgba(15, 23, 42, 0.88);
+backdrop-filter: blur(8px);
+-webkit-backdrop-filter: blur(8px);
+border: 1px solid rgba(255, 255, 255, 0.16);
+border-radius: 14px;
+box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+color: #f8fafc;
+display: flex; align-items: center; gap: 6px; padding: 6px;
+}
+#topBar {
+top: 12px; left: 50%; transform: translateX(-50%);
+max-width: 96vw; overflow-x: auto; white-space: nowrap;
+}
+#leftBar {
+left: 12px; top: 50%; transform: translateY(-50%);
+flex-direction: column; max-height: 82vh; overflow-y: auto;
+}
+#rightBar {
+right: 12px; top: 50%; transform: translateY(-50%);
+flex-direction: column; max-height: 82vh; overflow-y: auto;
+}
+#bottomBar {
+bottom: 12px; left: 50%; transform: translateX(-50%);
+max-width: 96vw;
+}
 .btn {
-background: #353941; color: #fff; border: 1px solid #4b505b;
-padding: 5px 9px; border-radius: 6px; cursor: pointer;
-display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
-}
-.btn:hover { background: #454a54; }
-.btn-primary { background: var(--accent); border-color: #1084e0; }
-#sidebar {
-position: fixed; top: 46px; left: 0; bottom: 0; width: 270px;
-background: var(--sidebar-bg); color: var(--text-light);
-border-right: 1px solid var(--toolbar-border); z-index: 90;
-display: flex; flex-direction: column; transition: transform 0.25s ease;
-}
-#sidebar.closed { transform: translateX(-100%); }
-.sidebar-actions {
-padding: 8px; display: flex; gap: 6px; border-bottom: 1px solid var(--toolbar-border);
-}
-#tree-container { flex: 1; overflow-y: auto; padding: 8px; font-size: 13px; }
-#root-drop-zone {
-padding: 6px; text-align: center; font-size: 11px; color: #9ca3af;
-border: 1px dashed #4b5563; border-radius: 5px; margin-bottom: 6px;
-}
-#root-drop-zone.drag-over { border-color: #38bdf8; color: #38bdf8; background: rgba(56,189,248,0.1); }
-.tree-item {
-display: flex; align-items: center; justify-content: space-between;
-padding: 6px 8px; border-radius: 5px; cursor: pointer; margin-bottom: 2px;
+background: rgba(255, 255, 255, 0.08);
 border: 1px solid transparent;
+color: #f1f5f9;
+border-radius: 9px;
+padding: 7px 10px;
+font-size: 13px;
+cursor: pointer;
+display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+transition: all 0.15s ease;
+min-width: 36px; min-height: 36px;
 }
-.tree-item:hover { background: #2d3139; }
-.tree-item.active { background: #005a9e; font-weight: bold; }
-.tree-item.drag-over { border-color: #38bdf8; background: #1e3a5f; }
-.tree-label { display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-.tree-children { padding-left: 16px; border-left: 1px dashed #4b5563; margin-left: 8px; }
-.item-del { opacity: 0.5; padding: 2px; }
-.item-del:hover { opacity: 1; color: #f87171; }
-#canvas-wrapper {
-position: fixed; top: 46px; left: 0; right: 0; bottom: 0;
-display: flex; align-items: center; justify-content: center;
+.btn:hover { background: rgba(255, 255, 255, 0.18); }
+.btn.active {
+background: #0284c7; border-color: #38bdf8; color: #fff;
+box-shadow: 0 0 10px rgba(2, 132, 199, 0.5);
 }
-#epson-toolbar {
-position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
-background: var(--toolbar-bg); border: 2px solid #525866;
-border-radius: 14px; padding: 6px 10px;
-display: flex; align-items: center; gap: 6px; z-index: 95;
-box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+.btn-danger:hover { background: #dc2626; }
+.btn-success { background: #059669; }
+.btn-success:hover { background: #10b981; }
+.sep {
+width: 1px; height: 22px; background: rgba(255, 255, 255, 0.18); margin: 0 2px;
 }
-#drag-handle { cursor: grab; color: #9ca3af; padding: 4px; display: flex; align-items: center; }
-.divider { width: 1px; height: 28px; background: #4b5563; margin: 0 2px; }
-.tool-btn {
-width: 40px; height: 40px; border-radius: 8px; border: 2px solid transparent;
-background: #353941; color: #fff; cursor: pointer;
-display: flex; align-items: center; justify-content: center; position: relative;
+.sep-h {
+width: 24px; height: 1px; background: rgba(255, 255, 255, 0.18); margin: 2px 0;
 }
-.tool-btn:hover { background: #464b55; }
-.tool-btn.active { border-color: #38bdf8; background: #1e3a5f; }
-.pen-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; }
-.size-dot-s { width: 7px; height: 7px; border-radius: 50%; background: #fff; }
-.size-dot-l { width: 16px; height: 16px; border-radius: 50%; background: #fff; }
-#page-controls {
-position: fixed; bottom: 16px; right: 16px;
-background: var(--toolbar-bg); border: 1px solid var(--toolbar-border);
-border-radius: 10px; padding: 6px 10px; color: #fff;
-display: flex; align-items: center; gap: 8px; z-index: 95; font-size: 13px;
+.color-dot {
+width: 22px; height: 22px; border-radius: 50%;
+border: 2px solid rgba(255,255,255,0.4); cursor: pointer;
+transition: transform 0.12s;
 }
-#shade-overlay {
-position: fixed; top: 46px; left: 0; right: 0; height: 0%;
-background: #111827; border-bottom: 6px solid #f59e0b;
-z-index: 80; display: none; cursor: ns-resize;
+.color-dot.active { transform: scale(1.22); border-color: #38bdf8; box-shadow: 0 0 0 2px #0f172a; }
+.size-btn {
+width: 32px; height: 28px; border-radius: 7px; border: 1px solid transparent;
+background: rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center;
+cursor: pointer;
 }
-#shade-handle {
-position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%);
-background: #f59e0b; color: #000; font-size: 11px; font-weight: bold;
-padding: 2px 12px; border-radius: 10px;
+.size-btn.active { border-color: #38bdf8; background: rgba(2, 132, 199, 0.35); }
+.size-circle { background: #fff; border-radius: 50%; }
+#textInputBox {
+position: fixed; z-index: 30; display: none;
+background: rgba(255,255,255,0.95);
+border: 2px solid #0284c7; border-radius: 8px;
+padding: 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+}
+#textInputArea {
+border: none; outline: none; background: transparent;
+font-family: inherit; resize: both; min-width: 180px; min-height: 44px;
+}
+#lassoDeleteBtn {
+position: fixed; z-index: 25; display: none;
+background: #ef4444; color: #fff; border: 1px solid #fecaca;
+border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: bold;
+cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+}
+#timerWidget {
+position: fixed; z-index: 25; top: 72px; right: 76px;
+width: 240px; background: rgba(15, 23, 42, 0.94);
+border: 1px solid rgba(255,255,255,0.2); border-radius: 14px;
+color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+display: none; flex-direction: column; overflow: hidden;
+}
+#timerWidget.alarm-flash { animation: flashAlarm 0.5s infinite; }
+@keyframes flashAlarm {
+0%, 100% { background: rgba(15, 23, 42, 0.94); }
+50% { background: rgba(220, 38, 38, 0.95); }
+}
+#timerHeader {
+padding: 8px 12px; background: rgba(255,255,255,0.08);
+cursor: move; display: flex; justify-content: space-between; align-items: center;
+font-size: 12px; font-weight: bold;
+}
+#timerDisplay {
+font-size: 36px; font-weight: 700; text-align: center;
+padding: 12px 8px; font-variant-numeric: tabular-nums; letter-spacing: 1px;
+}
+.timer-controls { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 10px; justify-content: center; }
+.modal-backdrop {
+position: fixed; inset: 0; z-index: 50;
+background: rgba(2, 6, 23, 0.68);
+display: none; align-items: center; justify-content: center;
+}
+.explorer-window {
+width: min(980px, 95vw); height: min(640px, 90vh);
+background: #f8fafc; color: #0f172a; border-radius: 12px;
+box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+display: flex; flex-direction: column; overflow: hidden;
+border: 1px solid #cbd5e1;
+}
+.exp-titlebar {
+background: #0f172a; color: #fff; padding: 10px 16px;
+display: flex; justify-content: space-between; align-items: center;
+font-weight: 600; font-size: 14px;
+}
+.exp-toolbar {
+background: #e2e8f0; padding: 8px 12px; border-bottom: 1px solid #cbd5e1;
+display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+}
+.exp-btn {
+background: #fff; border: 1px solid #cbd5e1; color: #1e293b;
+padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;
+}
+.exp-btn:hover { background: #f1f5f9; border-color: #94a3b8; }
+.exp-btn.primary { background: #0284c7; color: #fff; border-color: #0284c7; }
+.exp-btn.primary:hover { background: #0369a1; }
+.exp-pathbar {
+background: #fff; padding: 6px 12px; border-bottom: 1px solid #cbd5e1;
+display: flex; justify-content: space-between; align-items: center; gap: 10px;
+}
+.breadcrumbs { display: flex; align-items: center; gap: 4px; font-size: 13px; flex-wrap: wrap; }
+.crumb { cursor: pointer; color: #0284c7; padding: 2px 5px; border-radius: 4px; }
+.crumb:hover { background: #e0f2fe; }
+.exp-search {
+border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 8px; font-size: 12px; width: 190px;
+}
+.exp-body { flex: 1; display: flex; overflow: hidden; }
+.exp-tree {
+width: 240px; background: #f1f5f9; border-right: 1px solid #cbd5e1;
+overflow-y: auto; padding: 8px; font-size: 13px;
+}
+.tree-node {
+padding: 5px 8px; border-radius: 6px; cursor: pointer;
+display: flex; align-items: center; gap: 5px; white-space: nowrap;
+}
+.tree-node:hover { background: #e2e8f0; }
+.tree-node.selected { background: #bae6fd; font-weight: 600; color: #0369a1; }
+.tree-node.drag-over { outline: 2px dashed #0284c7; background: #e0f2fe; }
+.exp-list-wrap { flex: 1; overflow-y: auto; background: #fff; }
+.exp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.exp-table th {
+position: sticky; top: 0; background: #f8fafc; text-align: left;
+padding: 8px 10px; border-bottom: 1px solid #cbd5e1; color: #475569; font-weight: 600;
+}
+.exp-table td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; }
+.exp-row { cursor: pointer; }
+.exp-row:hover { background: #f1f5f9; }
+.exp-row.selected { background: #e0f2fe; }
+.exp-row.drag-over { outline: 2px dashed #0284c7; background: #e0f2fe; }
+#toast {
+position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+z-index: 100; background: rgba(15, 23, 42, 0.92); color: #fff;
+padding: 8px 16px; border-radius: 20px; font-size: 13px;
+pointer-events: none; opacity: 0; transition: opacity 0.25s;
 }
 
 
- フォルダ
-読み込み中...
-
-
-
-黒板 (深緑)
-ホワイトボード (白)
-方眼マス目 (白)
-横罫線 (黒板)
-ブラック
-
-
-
- 画像
- PNG
- PDF
-
-
-
- フォルダ
- 新規黒板
-
-
-▲▼ ドラッグで開閉
 
 
 
 
 
+📁 フォルダ管理
+💾 保存
 
+⬇ .eboard出力
+⬆ .eboard読込
+📂 フォルダ書出
 
+⬜ 白
+⊞ 方眼
+☰ 罫線
+🟩 黒板
 
+🔦 スポット
+⏱ タイマー
+✏️ ペン
+🖍 蛍光
+🧽 消去
+➰ 選択
 
+📏 直線
+↗ 矢印
+⬜ 四角
+⭕ 円
 
+🔤 文字
+🖼 画像
+↩ 戻す
+↪ 進む
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+◀
 1 / 1
+▶
+＋ ページ
+
+🗑 全消去
+取消
+確定
+
+🗑 選択を削除
+⏱ カウントダウン
+
+切替
+✕
 
 
-lucide.createIcons();
-const db = new Dexie("EpsonBlackboardDB_v2");
-db.version(1).stores({
-items: "id, parentId, type, name, updatedAt"
-});
-let items = [];
-let currentBoardId = null;
-let selectedFolderId = null;
-let pages = [null];
-let currentPageIndex = 0;
-let currentBgType = "green";
-const canvas = new fabric.Canvas('board-canvas', {
-isDrawingMode: true,
-width: window.innerWidth,
-height: window.innerHeight - 46
-});
-let currentColor = "#ffffff";
-let currentWidth = 3;
-let isMarker = false;
-let isEraser = false;
-let isErasingDrag = false;
-function applyCanvasBackground(type, targetCanvas = canvas, callback = null) {
-currentBgType = type;
-if (type === 'green') {
-targetCanvas.setBackgroundColor('#143625', () => { targetCanvas.renderAll(); if(callback) callback(); });
-} else if (type === 'white') {
-targetCanvas.setBackgroundColor('#ffffff', () => { targetCanvas.renderAll(); if(callback) callback(); });
-} else if (type === 'black') {
-targetCanvas.setBackgroundColor('#18181b', () => { targetCanvas.renderAll(); if(callback) callback(); });
-} else if (type === 'grid' || type === 'ruled') {
-const pCanvas = document.createElement('canvas');
-const size = 40;
-pCanvas.width = size;
-pCanvas.height = size;
-const ctx = pCanvas.getContext('2d');
-ctx.fillStyle = type === 'grid' ? '#ffffff' : '#143625';
-ctx.fillRect(0, 0, size, size);
-ctx.strokeStyle = type === 'grid' ? '#cbd5e1' : 'rgba(255,255,255,0.25)';
-ctx.lineWidth = 1;
-ctx.beginPath();
-ctx.moveTo(0, size);
-ctx.lineTo(size, size);
-if (type === 'grid') {
-ctx.moveTo(size, 0);
-ctx.lineTo(size, size);
+03:00
+
++1分
++3分
++5分
++10秒
+
+
+スタート
+リセット
+
+📁 板書＆教材データ エクスプローラー（IndexedDB永続化）
+✕ 閉じる
+
+
+💾 現在の板書を保存
+📝 選択板書に上書き
+📁 新規フォルダ
+🖼 PC画像を格納
+📌 板書へ挿入
+✏ 名前変更
+🗑 削除
+
+
+
+
+
+
+
+
+名前	種類	サイズ/頁	更新日時
+
+(() => {
+'use strict';
+if (window.EBOARD_INITIALIZED) return;
+window.EBOARD_INITIALIZED = true;
+const $ = (id) => document.getElementById(id);
+const on = (el, ev, fn, opts) => { if (el) el.addEventListener(ev, fn, opts); };
+function showToast(msg) {
+const t = $('toast');
+if (!t) return;
+t.textContent = msg;
+t.style.opacity = '1';
+clearTimeout(t._timer);
+t._timer = setTimeout(() => { t.style.opacity = '0'; }, 2400);
 }
-ctx.stroke();
-const pattern = new fabric.Pattern({ source: pCanvas, repeat: 'repeat' });
-targetCanvas.setBackgroundColor(pattern, () => { targetCanvas.renderAll(); if(callback) callback(); });
+/* ================= IndexedDB 永続化ストレージ ================= */
+const DB_NAME = 'EasyInteractiveBoardDB';
+const DB_VERSION = 1;
+const STORE_ITEMS = 'items';
+const ROOT_ID = 'root';
+const DB = {
+db: null,
+async init() {
+return new Promise((resolve, reject) => {
+const req = indexedDB.open(DB_NAME, DB_VERSION);
+req.onupgradeneeded = (e) => {
+const db = e.target.result;
+if (!db.objectStoreNames.contains(STORE_ITEMS)) {
+const store = db.createObjectStore(STORE_ITEMS, { keyPath: 'id' });
+store.createIndex('parentId', 'parentId', { unique: false });
 }
-}
-applyCanvasBackground('green');
-function updateBrush() {
-if (isEraser) {
-canvas.isDrawingMode = false;
-canvas.selection = false;
-canvas.defaultCursor = 'crosshair';
-canvas.forEachObject(o => o.selectable = false);
-return;
-}
-canvas.defaultCursor = 'default';
-canvas.selection = true;
-canvas.forEachObject(o => o.selectable = true);
-canvas.isDrawingMode = true;
-const brush = new fabric.PencilBrush(canvas);
-if (isMarker) {
-brush.color = "rgba(253, 224, 71, 0.4)";
-brush.width = 22;
-} else {
-brush.color = currentColor;
-brush.width = currentWidth;
-}
-canvas.freeDrawingBrush = brush;
-}
-updateBrush();
-canvas.on('mouse:down', (opt) => {
-if (!isEraser) return;
-isErasingDrag = true;
-if (opt.target) {
-canvas.remove(opt.target);
-autoSaveCurrentBoard();
-}
-});
-canvas.on('mouse:move', (opt) => {
-if (!isEraser || !isErasingDrag) return;
-if (opt.target) {
-canvas.remove(opt.target);
-autoSaveCurrentBoard();
-}
-});
-canvas.on('mouse:up', () => { isErasingDrag = false; });
-canvas.on('path:created', autoSaveCurrentBoard);
-canvas.on('object:modified', autoSaveCurrentBoard);
-window.addEventListener('resize', () => {
-canvas.setWidth(window.innerWidth);
-canvas.setHeight(window.innerHeight - 46);
-canvas.renderAll();
-});
-function clearActiveTools() {
-document.querySelectorAll('#epson-toolbar .tool-btn').forEach(b => {
-if (!b.id.startsWith('size-')) b.classList.remove('active');
-});
-}
-function setMode(mode) {
-clearActiveTools();
-isEraser = false;
-isMarker = false;
-updateBrush();
-if (mode === 'select') {
-canvas.isDrawingMode = false;
-document.getElementById('tool-select').classList.add('active');
-}
-}
-function setPen(color) {
-clearActiveTools();
-isMarker = false;
-isEraser = false;
-currentColor = color;
-updateBrush();
-const map = { '#ffffff': 'pen-white', '#ff4d4d': 'pen-red', '#ffeb3b': 'pen-yellow', '#38bdf8': 'pen-blue' };
-if (map[color]) document.getElementById(map[color]).classList.add('active');
-}
-function setMarker() {
-clearActiveTools();
-isMarker = true;
-isEraser = false;
-updateBrush();
-document.getElementById('tool-marker').classList.add('active');
-}
-function setEraser() {
-clearActiveTools();
-isEraser = true;
-isMarker = false;
-updateBrush();
-document.getElementById('tool-eraser').classList.add('active');
-}
-function setSize(size) {
-currentWidth = size;
-document.getElementById('size-small').classList.toggle('active', size === 3);
-document.getElementById('size-large').classList.toggle('active', size === 10);
-if (!isMarker && !isEraser) updateBrush();
-}
-function addShape(type) {
-setMode('select');
-const center = canvas.getCenter();
-let obj;
-if (type === 'rect') {
-obj = new fabric.Rect({ left: center.left - 60, top: center.top - 40, width: 120, height: 80, fill: 'transparent', stroke: currentColor, strokeWidth: currentWidth });
-} else if (type === 'circle') {
-obj = new fabric.Circle({ left: center.left - 50, top: center.top - 50, radius: 50, fill: 'transparent', stroke: currentColor, strokeWidth: currentWidth });
-} else if (type === 'line') {
-obj = new fabric.Line([center.left - 80, center.top, center.left + 80, center.top], { stroke: currentColor, strokeWidth: currentWidth });
-}
-canvas.add(obj);
-canvas.setActiveObject(obj);
-autoSaveCurrentBoard();
-}
-function undo() {
-const objs = canvas.getObjects();
-if (objs.length > 0) {
-canvas.remove(objs[objs.length - 1]);
-autoSaveCurrentBoard();
-}
-}
-function clearPage() {
-if (!confirm("このページの描画をすべて消去しますか？")) return;
-canvas.clear();
-applyCanvasBackground(currentBgType);
-autoSaveCurrentBoard();
-}
-function changeBackground(type) {
-applyCanvasBackground(type);
-const isLightBg = (type === 'white' || type === 'grid');
-if (isLightBg && currentColor === '#ffffff') setPen('#111827');
-if (!isLightBg && currentColor === '#111827') setPen('#ffffff');
-autoSaveCurrentBoard();
-}
-function insertImageTrigger() { document.getElementById('img-input').click(); }
-function handleImageUpload(e) {
-const file = e.target.files[0];
-if (!file) return;
-const reader = new FileReader();
-reader.onload = function(f) {
-fabric.Image.fromURL(f.target.result, function(img) {
-img.scaleToWidth(Math.min(400, canvas.width * 0.6));
-canvas.centerObject(img);
-canvas.add(img);
-setMode('select');
-canvas.setActiveObject(img);
-autoSaveCurrentBoard();
-});
 };
-reader.readAsDataURL(file);
-e.target.value = '';
-}
-function saveCurrentPageToMemory() {
-pages[currentPageIndex] = canvas.toJSON();
-}
-function loadPageFromMemory(index) {
-currentPageIndex = index;
-const data = pages[index];
-canvas.clear();
-if (data) {
-canvas.loadFromJSON(data, () => {
-applyCanvasBackground(currentBgType);
+req.onsuccess = (e) => {
+this.db = e.target.result;
+resolve(this.db);
+};
+req.onerror = (e) => reject(e.target.error);
 });
+},
+async getAll() {
+return new Promise((resolve, reject) => {
+const tx = this.db.transaction(STORE_ITEMS, 'readonly');
+const req = tx.objectStore(STORE_ITEMS).getAll();
+req.onsuccess = () => resolve(req.result || []);
+req.onerror = () => reject(req.error);
+});
+},
+async get(id) {
+return new Promise((resolve, reject) => {
+const tx = this.db.transaction(STORE_ITEMS, 'readonly');
+const req = tx.objectStore(STORE_ITEMS).get(id);
+req.onsuccess = () => resolve(req.result || null);
+req.onerror = () => reject(req.error);
+});
+},
+async put(item) {
+return new Promise((resolve, reject) => {
+const tx = this.db.transaction(STORE_ITEMS, 'readwrite');
+const req = tx.objectStore(STORE_ITEMS).put(item);
+req.onsuccess = () => resolve(item);
+req.onerror = () => reject(req.error);
+});
+},
+async delete(id) {
+return new Promise((resolve, reject) => {
+const tx = this.db.transaction(STORE_ITEMS, 'readwrite');
+const req = tx.objectStore(STORE_ITEMS).delete(id);
+req.onsuccess = () => resolve();
+req.onerror = () => reject(req.error);
+});
+}
+};
+/* ================= キャンバス＆板書状態管理 ================= */
+const bgCanvas = $('bgCanvas');
+const imgCanvas = $('imgCanvas');
+const inkCanvas = $('inkCanvas');
+const uiCanvas = $('uiCanvas');
+const bgCtx = bgCanvas.getContext('2d');
+const imgCtx = imgCanvas.getContext('2d');
+const inkCtx = inkCanvas.getContext('2d');
+const uiCtx = uiCanvas.getContext('2d');
+// オフスクリーン（論理解像度 1920x1080 固定でリサイズやデバイス差に強くする）
+const LOGICAL_W = 1920;
+const LOGICAL_H = 1080;
+function createOffscreenCanvas() {
+const c = document.createElement('canvas');
+c.width = LOGICAL_W;
+c.height = LOGICAL_H;
+return c;
+}
+const state = {
+currentBoardId: null,
+currentBoardName: '無題の板書',
+pages: [],
+pageIndex: 0,
+tool: 'pen',
+color: '#111827',
+size: 3,
+spotlight: {
+active: false,
+x: LOGICAL_W / 2,
+y: LOGICAL_H / 2,
+r: 170,
+dragging: false
+},
+drawing: {
+isDown: false,
+startX: 0,
+startY: 0,
+lastX: 0,
+lastY: 0,
+points: []
+},
+lasso: {
+polygon: [],
+selectedImages: [], // { imgObj, origX, origY, origW, origH }
+inkCutCanvas: null, // 切り抜かれた手書きインク
+inkOrigBox: null,   // { x, y, w, h }
+box: null,          // 現在のバウンディングボックス { x, y, w, h }
+mode: null,         // 'move' | 'resize-br' | 'resize-tl' | 'resize-tr' | 'resize-bl'
+dragStartX: 0,
+dragStartY: 0,
+startBox: null
+},
+textPending: null
+};
+const imageCache = new Map();
+function loadImageElement(src) {
+if (imageCache.has(src)) return Promise.resolve(imageCache.get(src));
+return new Promise((resolve, reject) => {
+const img = new Image();
+img.onload = () => {
+imageCache.set(src, img);
+resolve(img);
+};
+img.onerror = reject;
+img.src = src;
+});
+}
+function createEmptyPage(bg = 'white') {
+const c = createOffscreenCanvas();
+return {
+bg,
+images: [], // { id, src, x, y, w, h }
+inkCanvas: c,
+undoStack: [],
+redoStack: []
+};
+}
+function getCurrentPage() {
+if (!state.pages.length) state.pages.push(createEmptyPage('white'));
+return state.pages[state.pageIndex];
+}
+function pushUndoSnapshot() {
+const page = getCurrentPage();
+const snap = {
+inkDataUrl: page.inkCanvas.toDataURL('image/png'),
+images: JSON.parse(JSON.stringify(page.images)),
+bg: page.bg
+};
+page.undoStack.push(snap);
+if (page.undoStack.length > 25) page.undoStack.shift();
+page.redoStack = [];
+}
+async function restoreSnapshot(snap) {
+const page = getCurrentPage();
+page.bg = snap.bg;
+page.images = JSON.parse(JSON.stringify(snap.images));
+const ctx = page.inkCanvas.getContext('2d');
+ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+if (snap.inkDataUrl) {
+const img = await loadImageElement(snap.inkDataUrl);
+ctx.drawImage(img, 0, 0, LOGICAL_W, LOGICAL_H);
+}
+for (const im of page.images) {
+await loadImageElement(im.src);
+}
+renderAll();
+}
+/* ================= 座標変換＆レスポンシブ描画 ================= */
+let viewTransform = { scale: 1, offsetX: 0, offsetY: 0 };
+function resizeViewports() {
+const w = window.innerWidth;
+const h = window.innerHeight;
+[bgCanvas, imgCanvas, inkCanvas, uiCanvas].forEach(c => {
+c.width = w;
+c.height = h;
+});
+const scale = Math.min(w / LOGICAL_W, h / LOGICAL_H);
+viewTransform.scale = scale;
+viewTransform.offsetX = (w - LOGICAL_W * scale) / 2;
+viewTransform.offsetY = (h - LOGICAL_H * scale) / 2;
+renderAll();
+}
+function clientToLogical(clientX, clientY) {
+const x = (clientX - viewTransform.offsetX) / viewTransform.scale;
+const y = (clientY - viewTransform.offsetY) / viewTransform.scale;
+return {
+x: Math.max(0, Math.min(LOGICAL_W, x)),
+y: Math.max(0, Math.min(LOGICAL_H, y))
+};
+}
+function logicalToClient(lx, ly) {
+return {
+x: lx * viewTransform.scale + viewTransform.offsetX,
+y: ly * viewTransform.scale + viewTransform.offsetY
+};
+}
+function applyLogicalTransform(ctx) {
+ctx.save();
+ctx.translate(viewTransform.offsetX, viewTransform.offsetY);
+ctx.scale(viewTransform.scale, viewTransform.scale);
+}
+/* ================= レイヤー別レンダリング ================= */
+function renderBackground() {
+const w = bgCanvas.width;
+const h = bgCanvas.height;
+bgCtx.clearRect(0, 0, w, h);
+bgCtx.fillStyle = '#0f172a';
+bgCtx.fillRect(0, 0, w, h);
+const page = getCurrentPage();
+applyLogicalTransform(bgCtx);
+if (page.bg === 'blackboard') {
+bgCtx.fillStyle = '#14452f';
+bgCtx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 } else {
-applyCanvasBackground(currentBgType);
+bgCtx.fillStyle = '#ffffff';
+bgCtx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 }
-document.getElementById('page-indicator').textContent = ${currentPageIndex + 1} / ${pages.length};
+if (page.bg === 'grid') {
+bgCtx.strokeStyle = '#cbd5e1';
+bgCtx.lineWidth = 1;
+const step = 40;
+bgCtx.beginPath();
+for (let x = 0; x <= LOGICAL_W; x += step) {
+bgCtx.moveTo(x, 0); bgCtx.lineTo(x, LOGICAL_H);
 }
-function addPage() {
-saveCurrentPageToMemory();
-pages.push(null);
-loadPageFromMemory(pages.length - 1);
-autoSaveCurrentBoard();
+for (let y = 0; y <= LOGICAL_H; y += step) {
+bgCtx.moveTo(0, y); bgCtx.lineTo(LOGICAL_W, y);
 }
-function prevPage() {
-if (currentPageIndex > 0) {
-saveCurrentPageToMemory();
-loadPageFromMemory(currentPageIndex - 1);
+bgCtx.stroke();
+} else if (page.bg === 'lines') {
+bgCtx.strokeStyle = '#94a3b8';
+bgCtx.lineWidth = 1.5;
+const step = 56;
+bgCtx.beginPath();
+for (let y = step * 1.5; y <= LOGICAL_H - step; y += step) {
+bgCtx.moveTo(60, y); bgCtx.lineTo(LOGICAL_W - 60, y);
+}
+bgCtx.stroke();
+}
+bgCtx.strokeStyle = 'rgba(148,163,184,0.35)';
+bgCtx.lineWidth = 2;
+bgCtx.strokeRect(0, 0, LOGICAL_W, LOGICAL_H);
+bgCtx.restore();
+}
+function renderImages() {
+imgCtx.clearRect(0, 0, imgCanvas.width, imgCanvas.height);
+const page = getCurrentPage();
+applyLogicalTransform(imgCtx);
+for (const item of page.images) {
+const img = imageCache.get(item.src);
+if (img) {
+imgCtx.drawImage(img, item.x, item.y, item.w, item.h);
 }
 }
-function nextPage() {
-if (currentPageIndex < pages.length - 1) {
-saveCurrentPageToMemory();
-loadPageFromMemory(currentPageIndex + 1);
+imgCtx.restore();
+}
+function renderInk() {
+inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
+const page = getCurrentPage();
+applyLogicalTransform(inkCtx);
+inkCtx.drawImage(page.inkCanvas, 0, 0);
+// 投げ縄で浮かせて移動・リサイズ中のインクがあれば描画
+if (state.lasso.inkCutCanvas && state.lasso.box) {
+const b = state.lasso.box;
+inkCtx.drawImage(state.lasso.inkCutCanvas, b.x, b.y, b.w, b.h);
+}
+inkCtx.restore();
+}
+function renderUI() {
+uiCtx.clearRect(0, 0, uiCanvas.width, uiCanvas.height);
+applyLogicalTransform(uiCtx);
+// 図形・投げ縄プレビュー描画
+const d = state.drawing;
+if (d.isDown) {
+if (['line', 'arrow', 'rect', 'ellipse'].includes(state.tool)) {
+drawShapePreview(uiCtx, state.tool, d.startX, d.startY, d.lastX, d.lastY, state.color, state.size);
+} else if (state.tool === 'lasso' && d.points.length > 1) {
+uiCtx.save();
+uiCtx.strokeStyle = '#0284c7';
+uiCtx.lineWidth = 2.5;
+uiCtx.setLineDash([8, 6]);
+uiCtx.beginPath();
+uiCtx.moveTo(d.points[0].x, d.points[0].y);
+for (let i = 1; i < d.points.length; i++) uiCtx.lineTo(d.points[i].x, d.points[i].y);
+uiCtx.stroke();
+uiCtx.restore();
 }
 }
-function toggleSidebar() {
-document.getElementById('sidebar').classList.toggle('closed');
+// 投げ縄選択バウンディングボックス
+const delBtn = $('lassoDeleteBtn');
+if (state.lasso.box) {
+const b = state.lasso.box;
+uiCtx.save();
+uiCtx.strokeStyle = '#0284c7';
+uiCtx.lineWidth = 2.5;
+uiCtx.setLineDash([6, 4]);
+uiCtx.strokeRect(b.x, b.y, b.w, b.h);
+uiCtx.setLineDash([]);
+// 四隅リサイズハンドル
+const hs = 14;
+const corners = [
+[b.x, b.y],
+[b.x + b.w, b.y],
+[b.x, b.y + b.h],
+[b.x + b.w, b.y + b.h]
+];
+for (const [cx, cy] of corners) {
+uiCtx.fillStyle = '#ffffff';
+uiCtx.strokeStyle = '#0284c7';
+uiCtx.lineWidth = 2.5;
+uiCtx.fillRect(cx - hs / 2, cy - hs / 2, hs, hs);
+uiCtx.strokeRect(cx - hs / 2, cy - hs / 2, hs, hs);
 }
-async function initStorage() {
-items = await db.items.toArray();
-if (items.length === 0) {
-const f1 = { id: 'f_init', parentId: null, type: 'folder', name: 'サンプル授業', isOpen: true, updatedAt: Date.now() };
-const b1 = { id: 'b_init', parentId: 'f_init', type: 'board', name: '第1回 板書ノート', bgType: 'green', pages: [null], updatedAt: Date.now() };
-await db.items.bulkAdd([f1, b1]);
-items = await db.items.toArray();
+uiCtx.restore();
+if (delBtn) {
+const pos = logicalToClient(b.x + b.w, b.y);
+delBtn.style.display = 'block';
+delBtn.style.left = Math.min(window.innerWidth - 110, Math.max(10, pos.x - 85)) + 'px';
+delBtn.style.top = Math.max(60, pos.y - 36) + 'px';
 }
-renderTree();
-const firstBoard = items.find(i => i.type === 'board');
-if (firstBoard) openBoard(firstBoard.id);
+} else if (delBtn) {
+delBtn.style.display = 'none';
 }
-let draggedItemId = null;
-function isDescendant(parentId, targetId) {
-let curr = items.find(i => i.id === targetId);
-while (curr && curr.parentId) {
-if (curr.parentId === parentId) return true;
-curr = items.find(i => i.id === curr.parentId);
+// スポットライト描画
+if (state.spotlight.active) {
+uiCtx.save();
+uiCtx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+uiCtx.beginPath();
+uiCtx.rect(0, 0, LOGICAL_W, LOGICAL_H);
+uiCtx.arc(state.spotlight.x, state.spotlight.y, state.spotlight.r, 0, Math.PI * 2, true);
+uiCtx.fill();
+uiCtx.strokeStyle = '#38bdf8';
+uiCtx.lineWidth = 4;
+uiCtx.beginPath();
+uiCtx.arc(state.spotlight.x, state.spotlight.y, state.spotlight.r, 0, Math.PI * 2);
+uiCtx.stroke();
+uiCtx.restore();
+}
+uiCtx.restore();
+}
+function renderAll() {
+renderBackground();
+renderImages();
+renderInk();
+renderUI();
+updatePageIndicator();
+}
+function updatePageIndicator() {
+const el = $('pageIndicator');
+if (el) el.textContent = ${state.pageIndex + 1} / ${state.pages.length};
+}
+/* ================= 描画・図形・投げ縄選択ロジック ================= */
+function drawShapePreview(ctx, tool, x1, y1, x2, y2, color, size) {
+ctx.save();
+ctx.strokeStyle = color;
+ctx.fillStyle = color;
+ctx.lineWidth = size;
+ctx.lineCap = 'round';
+ctx.lineJoin = 'round';
+if (tool === 'line') {
+ctx.beginPath();
+ctx.moveTo(x1, y1);
+ctx.lineTo(x2, y2);
+ctx.stroke();
+} else if (tool === 'arrow') {
+const headLen = Math.max(16, size * 4);
+const angle = Math.atan2(y2 - y1, x2 - x1);
+ctx.beginPath();
+ctx.moveTo(x1, y1);
+ctx.lineTo(x2, y2);
+ctx.stroke();
+ctx.beginPath();
+ctx.moveTo(x2, y2);
+ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+ctx.closePath();
+ctx.fill();
+} else if (tool === 'rect') {
+ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+} else if (tool === 'ellipse') {
+const cx = (x1 + x2) / 2;
+const cy = (y1 + y2) / 2;
+const rx = Math.abs(x2 - x1) / 2;
+const ry = Math.abs(y2 - y1) / 2;
+ctx.beginPath();
+ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+ctx.stroke();
+}
+ctx.restore();
+}
+function pointInPolygon(px, py, poly) {
+let inside = false;
+for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+const xi = poly[i].x, yi = poly[i].y;
+const xj = poly[j].x, yj = poly[j].y;
+const intersect = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / ((yj - yi) || 1e-7) + xi);
+if (intersect) inside = !inside;
+}
+return inside;
+}
+function rectIntersectsPolygon(rx, ry, rw, rh, poly) {
+const corners = [
+{ x: rx, y: ry },
+{ x: rx + rw, y: ry },
+{ x: rx, y: ry + rh },
+{ x: rx + rw, y: ry + rh },
+{ x: rx + rw / 2, y: ry + rh / 2 }
+];
+if (corners.some(c => pointInPolygon(c.x, c.y, poly))) return true;
+for (const p of poly) {
+if (p.x >= rx && p.x <= rx + rw && p.y >= ry && p.y <= ry + rh) return true;
 }
 return false;
 }
-function renderTree() {
-const container = document.getElementById('tree-container');
-container.innerHTML = '';
-const rootZone = document.createElement('div');
-rootZone.id = 'root-drop-zone';
-rootZone.textContent = '最上階（ルート）へ移動するにはここへドロップ';
-rootZone.ondragover = (e) => { e.preventDefault(); rootZone.classList.add('drag-over'); };
-rootZone.ondragleave = () => rootZone.classList.remove('drag-over');
-rootZone.ondrop = async (e) => {
-e.preventDefault();
-rootZone.classList.remove('drag-over');
-if (draggedItemId) {
-await db.items.update(draggedItemId, { parentId: null });
-items = await db.items.toArray();
-renderTree();
+function commitLassoSelection() {
+if (!state.lasso.box) return;
+const page = getCurrentPage();
+if (state.lasso.inkCutCanvas) {
+const ctx = page.inkCanvas.getContext('2d');
+const b = state.lasso.box;
+ctx.drawImage(state.lasso.inkCutCanvas, b.x, b.y, b.w, b.h);
 }
+state.lasso.selectedImages = [];
+state.lasso.inkCutCanvas = null;
+state.lasso.inkOrigBox = null;
+state.lasso.box = null;
+state.lasso.mode = null;
+renderAll();
+}
+function deleteLassoSelection() {
+if (!state.lasso.box) return;
+const page = getCurrentPage();
+const selectedSet = new Set(state.lasso.selectedImages.map(s => s.imgObj));
+page.images = page.images.filter(im => !selectedSet.has(im));
+state.lasso.selectedImages = [];
+state.lasso.inkCutCanvas = null;
+state.lasso.inkOrigBox = null;
+state.lasso.box = null;
+state.lasso.mode = null;
+pushUndoSnapshot();
+renderAll();
+showToast('選択範囲を削除しました');
+}
+function finalizeLassoPolygon(poly) {
+if (poly.length < 3) return;
+let minX = LOGICAL_W, minY = LOGICAL_H, maxX = 0, maxY = 0;
+for (const p of poly) {
+if (p.x < minX) minX = p.x;
+if (p.y < minY) minY = p.y;
+if (p.x > maxX) maxX = p.x;
+if (p.y > maxY) maxY = p.y;
+}
+minX = Math.max(0, Math.floor(minX));
+minY = Math.max(0, Math.floor(minY));
+maxX = Math.min(LOGICAL_W, Math.ceil(maxX));
+maxY = Math.min(LOGICAL_H, Math.ceil(maxY));
+const bw = maxX - minX;
+const bh = maxY - minY;
+if (bw < 6 || bh < 6) return;
+const page = getCurrentPage();
+pushUndoSnapshot();
+// 1. ポリゴンと交差する挿入画像を収集
+const hitImages = [];
+for (const im of page.images) {
+if (rectIntersectsPolygon(im.x, im.y, im.w, im.h, poly)) {
+hitImages.push({
+imgObj: im,
+origX: im.x,
+origY: im.y,
+origW: im.w,
+origH: im.h
+});
+}
+}
+// 2. ポリゴン内の手書きインクピクセルを切り抜き
+const tempCanvas = document.createElement('canvas');
+tempCanvas.width = bw;
+tempCanvas.height = bh;
+const tCtx = tempCanvas.getContext('2d');
+tCtx.save();
+tCtx.beginPath();
+tCtx.moveTo(poly[0].x - minX, poly[0].y - minY);
+for (let i = 1; i < poly.length; i++) {
+tCtx.lineTo(poly[i].x - minX, poly[i].y - minY);
+}
+tCtx.closePath();
+tCtx.clip();
+tCtx.drawImage(page.inkCanvas, minX, minY, bw, bh, 0, 0, bw, bh);
+tCtx.restore();
+// 切り抜いた領域に実際にインクピクセルがあるかチェック
+const imgData = tCtx.getImageData(0, 0, bw, bh).data;
+let hasInk = false;
+let inkMinX = bw, inkMinY = bh, inkMaxX = 0, inkMaxY = 0;
+for (let y = 0; y < bh; y++) {
+for (let x = 0; x < bw; x++) {
+if (imgData[(y * bw + x) * 4 + 3] > 5) {
+hasInk = true;
+if (x < inkMinX) inkMinX = x;
+if (y < inkMinY) inkMinY = y;
+if (x > inkMaxX) inkMaxX = x;
+if (y > inkMaxY) inkMaxY = y;
+}
+}
+}
+let inkCut = null;
+let inkBox = null;
+if (hasInk) {
+const iw = Math.max(4, inkMaxX - inkMinX + 1);
+const ih = Math.max(4, inkMaxY - inkMinY + 1);
+inkCut = document.createElement('canvas');
+inkCut.width = iw;
+inkCut.height = ih;
+inkCut.getContext('2d').drawImage(tempCanvas, inkMinX, inkMinY, iw, ih, 0, 0, iw, ih);
+inkBox = { x: minX + inkMinX, y: minY + inkMinY, w: iw, h: ih };
+// 元のインクキャンバスから該当ポリゴン部分を消去
+const pCtx = page.inkCanvas.getContext('2d');
+pCtx.save();
+pCtx.globalCompositeOperation = 'destination-out';
+pCtx.beginPath();
+pCtx.moveTo(poly[0].x, poly[0].y);
+for (let i = 1; i < poly.length; i++) pCtx.lineTo(poly[i].x, poly[i].y);
+pCtx.closePath();
+pCtx.fill();
+pCtx.restore();
+}
+if (!hitImages.length && !hasInk) {
+page.undoStack.pop();
+return;
+}
+// 全体のバウンディングボックスを算出
+let totalMinX = LOGICAL_W, totalMinY = LOGICAL_H, totalMaxX = 0, totalMaxY = 0;
+for (const h of hitImages) {
+totalMinX = Math.min(totalMinX, h.origX);
+totalMinY = Math.min(totalMinY, h.origY);
+totalMaxX = Math.max(totalMaxX, h.origX + h.origW);
+totalMaxY = Math.max(totalMaxY, h.origY + h.origH);
+}
+if (inkBox) {
+totalMinX = Math.min(totalMinX, inkBox.x);
+totalMinY = Math.min(totalMinY, inkBox.y);
+totalMaxX = Math.max(totalMaxX, inkBox.x + inkBox.w);
+totalMaxY = Math.max(totalMaxY, inkBox.y + inkBox.h);
+}
+const unionBox = {
+x: totalMinX,
+y: totalMinY,
+w: Math.max(16, totalMaxX - totalMinX),
+h: Math.max(16, totalMaxY - totalMinY)
 };
-container.appendChild(rootZone);
-function buildNodes(parentId) {
-const children = items.filter(i => i.parentId === parentId);
-const wrapper = document.createElement('div');
-if (parentId !== null) wrapper.className = 'tree-children';
-children.forEach(item => {
+state.lasso.selectedImages = hitImages;
+state.lasso.inkCutCanvas = inkCut;
+state.lasso.inkOrigBox = inkBox ? { ...inkBox } : null;
+state.lasso.box = { ...unionBox };
+state.lasso.startBox = { ...unionBox };
+renderAll();
+}
+function getLassoHitMode(pt) {
+const b = state.lasso.box;
+if (!b) return null;
+const hitR = 20;
+if (Math.hypot(pt.x - (b.x + b.w), pt.y - (b.y + b.h)) <= hitR) return 'resize-br';
+if (Math.hypot(pt.x - b.x, pt.y - b.y) <= hitR) return 'resize-tl';
+if (Math.hypot(pt.x - (b.x + b.w), pt.y - b.y) <= hitR) return 'resize-tr';
+if (Math.hypot(pt.x - b.x, pt.y - (b.y + b.h)) <= hitR) return 'resize-bl';
+if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) return 'move';
+return null;
+}
+function updateLassoTransform(newBox) {
+const sb = state.lasso.startBox;
+if (!sb || sb.w <= 0 || sb.h <= 0) return;
+const scaleX = newBox.w / sb.w;
+const scaleY = newBox.h / sb.h;
+for (const item of state.lasso.selectedImages) {
+item.imgObj.x = newBox.x + (item.origX - sb.x) * scaleX;
+item.imgObj.y = newBox.y + (item.origY - sb.y) * scaleY;
+item.imgObj.w = Math.max(12, item.origW * scaleX);
+item.imgObj.h = Math.max(12, item.origH * scaleY);
+}
+state.lasso.box = { ...newBox };
+}
+/* ================= ポインター入力（ペン・図形・投げ縄・スポットライト） ================= */
+function handlePointerDown(e) {
+if (e.target !== uiCanvas) return;
+e.preventDefault();
+const pt = clientToLogical(e.clientX, e.clientY);
+// スポットライトドラッグ判定
+if (state.spotlight.active) {
+const dist = Math.hypot(pt.x - state.spotlight.x, pt.y - state.spotlight.y);
+if (dist <= state.spotlight.r + 24) {
+state.spotlight.dragging = true;
+return;
+}
+}
+// テキスト入力確定待ちなら一旦閉じる
+if (\(('textInputBox') &&\)('textInputBox').style.display === 'block') {
+commitTextInput();
+}
+// 投げ縄選択中のハンドル・移動判定
+if (state.tool === 'lasso') {
+const hitMode = getLassoHitMode(pt);
+if (hitMode) {
+state.lasso.mode = hitMode;
+state.lasso.dragStartX = pt.x;
+state.lasso.dragStartY = pt.y;
+state.lasso.startBox = { ...state.lasso.box };
+for (const item of state.lasso.selectedImages) {
+item.origX = item.imgObj.x;
+item.origY = item.imgObj.y;
+item.origW = item.imgObj.w;
+item.origH = item.imgObj.h;
+}
+return;
+} else if (state.lasso.box) {
+commitLassoSelection();
+}
+}
+if (state.tool === 'text') {
+openTextInput(e.clientX, e.clientY, pt.x, pt.y);
+return;
+}
+state.drawing.isDown = true;
+state.drawing.startX = pt.x;
+state.drawing.startY = pt.y;
+state.drawing.lastX = pt.x;
+state.drawing.lastY = pt.y;
+state.drawing.points = [pt];
+if (['pen', 'marker', 'eraser'].includes(state.tool)) {
+pushUndoSnapshot();
+drawFreehandSegment(pt.x, pt.y, pt.x, pt.y);
+renderInk();
+}
+}
+function handlePointerMove(e) {
+const pt = clientToLogical(e.clientX, e.clientY);
+if (state.spotlight.dragging) {
+state.spotlight.x = pt.x;
+state.spotlight.y = pt.y;
+renderUI();
+return;
+}
+if (state.tool === 'lasso' && state.lasso.mode && state.lasso.startBox) {
+const dx = pt.x - state.lasso.dragStartX;
+const dy = pt.y - state.lasso.dragStartY;
+const sb = state.lasso.startBox;
+let nb = { ...sb };
+if (state.lasso.mode === 'move') {
+nb.x = sb.x + dx;
+nb.y = sb.y + dy;
+} else if (state.lasso.mode === 'resize-br') {
+nb.w = Math.max(20, sb.w + dx);
+nb.h = Math.max(20, sb.h + dy);
+} else if (state.lasso.mode === 'resize-tl') {
+const nw = Math.max(20, sb.w - dx);
+const nh = Math.max(20, sb.h - dy);
+nb.x = sb.x + (sb.w - nw);
+nb.y = sb.y + (sb.h - nh);
+nb.w = nw;
+nb.h = nh;
+} else if (state.lasso.mode === 'resize-tr') {
+const nw = Math.max(20, sb.w + dx);
+const nh = Math.max(20, sb.h - dy);
+nb.y = sb.y + (sb.h - nh);
+nb.w = nw;
+nb.h = nh;
+} else if (state.lasso.mode === 'resize-bl') {
+const nw = Math.max(20, sb.w - dx);
+const nh = Math.max(20, sb.h + dy);
+nb.x = sb.x + (sb.w - nw);
+nb.w = nw;
+nb.h = nh;
+}
+updateLassoTransform(nb);
+renderImages();
+renderInk();
+renderUI();
+return;
+}
+if (!state.drawing.isDown) return;
+if (['pen', 'marker', 'eraser'].includes(state.tool)) {
+drawFreehandSegment(state.drawing.lastX, state.drawing.lastY, pt.x, pt.y);
+state.drawing.lastX = pt.x;
+state.drawing.lastY = pt.y;
+renderInk();
+} else if (['line', 'arrow', 'rect', 'ellipse'].includes(state.tool)) {
+state.drawing.lastX = pt.x;
+state.drawing.lastY = pt.y;
+renderUI();
+} else if (state.tool === 'lasso') {
+state.drawing.points.push(pt);
+renderUI();
+}
+}
+function handlePointerUp(e) {
+if (state.spotlight.dragging) {
+state.spotlight.dragging = false;
+return;
+}
+if (state.lasso.mode) {
+state.lasso.mode = null;
+return;
+}
+if (!state.drawing.isDown) return;
+state.drawing.isDown = false;
+const pt = clientToLogical(e.clientX, e.clientY);
+if (['line', 'arrow', 'rect', 'ellipse'].includes(state.tool)) {
+pushUndoSnapshot();
+const page = getCurrentPage();
+drawShapePreview(page.inkCanvas.getContext('2d'), state.tool, state.drawing.startX, state.drawing.startY, pt.x, pt.y, state.color, state.size);
+renderInk();
+renderUI();
+} else if (state.tool === 'lasso') {
+const poly = state.drawing.points;
+state.drawing.points = [];
+renderUI();
+finalizeLassoPolygon(poly);
+}
+}
+function drawFreehandSegment(x1, y1, x2, y2) {
+const page = getCurrentPage();
+const ctx = page.inkCanvas.getContext('2d');
+ctx.save();
+ctx.lineCap = 'round';
+ctx.lineJoin = 'round';
+if (state.tool === 'eraser') {
+ctx.globalCompositeOperation = 'destination-out';
+ctx.strokeStyle = 'rgba(0,0,0,1)';
+ctx.lineWidth = state.size * 4;
+} else if (state.tool === 'marker') {
+ctx.globalCompositeOperation = 'source-over';
+ctx.strokeStyle = hexToRgba(state.color, 0.35);
+ctx.lineWidth = state.size * 3.5;
+} else {
+ctx.globalCompositeOperation = 'source-over';
+ctx.strokeStyle = state.color;
+ctx.lineWidth = state.size;
+}
+ctx.beginPath();
+ctx.moveTo(x1, y1);
+ctx.lineTo(x2, y2);
+ctx.stroke();
+ctx.restore();
+}
+function hexToRgba(hex, alpha) {
+const clean = hex.replace('#', '');
+const num = parseInt(clean, 16);
+const r = (num >> 16) & 255;
+const g = (num >> 8) & 255;
+const b = num & 255;
+return rgba(${r},${g},${b},${alpha});
+}
+/* ================= テキスト挿入 ================= */
+function openTextInput(clientX, clientY, lx, ly) {
+const box = $('textInputBox');
+const area = $('textInputArea');
+if (!box || !area) return;
+state.textPending = { lx, ly };
+box.style.display = 'block';
+box.style.left = Math.min(window.innerWidth - 230, Math.max(10, clientX)) + 'px';
+box.style.top = Math.min(window.innerHeight - 120, Math.max(55, clientY)) + 'px';
+area.value = '';
+area.style.color = state.color === '#ffffff' ? '#111827' : state.color;
+area.style.fontSize = Math.max(16, state.size * 4) + 'px';
+setTimeout(() => area.focus(), 10);
+}
+function commitTextInput() {
+const box = $('textInputBox');
+const area = $('textInputArea');
+if (!box || !area || box.style.display === 'none') return;
+const text = area.value.trim();
+box.style.display = 'none';
+if (!text || !state.textPending) return;
+pushUndoSnapshot();
+const page = getCurrentPage();
+const ctx = page.inkCanvas.getContext('2d');
+const fontSize = Math.max(24, state.size * 6);
+ctx.save();
+ctx.fillStyle = state.color;
+ctx.font = bold ${fontSize}px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+ctx.textBaseline = 'top';
+const lines = text.split('\n');
+lines.forEach((line, idx) => {
+ctx.fillText(line, state.textPending.lx, state.textPending.ly + idx * (fontSize * 1.25));
+});
+ctx.restore();
+state.textPending = null;
+renderInk();
+}
+/* ================= 画像挿入（ファイル / D&D / ペースト / フォルダ格納画像） ================= */
+async function insertImageDataUrl(dataUrl) {
+if (!dataUrl) return;
+commitLassoSelection();
+const img = await loadImageElement(dataUrl);
+pushUndoSnapshot();
+const page = getCurrentPage();
+let w = img.naturalWidth || 400;
+let h = img.naturalHeight || 300;
+const maxW = LOGICAL_W * 0.55;
+const maxH = LOGICAL_H * 0.55;
+if (w > maxW || h > maxH) {
+const ratio = Math.min(maxW / w, maxH / h);
+w = Math.round(w * ratio);
+h = Math.round(h * ratio);
+}
+const newImgObj = {
+id: 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+src: dataUrl,
+x: Math.round((LOGICAL_W - w) / 2),
+y: Math.round((LOGICAL_H - h) / 2),
+w,
+h
+};
+page.images.push(newImgObj);
+renderImages();
+showToast('画像を挿入しました（選択ツールで移動・リサイズ可能）');
+}
+function readFileAsDataURL(file) {
+return new Promise((resolve, reject) => {
+const reader = new FileReader();
+reader.onload = () => resolve(reader.result);
+reader.onerror = reject;
+reader.readAsDataURL(file);
+});
+}
+function readFileAsText(file) {
+return new Promise((resolve, reject) => {
+const reader = new FileReader();
+reader.onload = () => resolve(reader.result);
+reader.onerror = reject;
+reader.readAsText(file);
+});
+}
+/* ================= 板書データのシリアライズ（保存・読込・.eboard出力） ================= */
+function serializeCurrentBoard(nameOverride) {
+commitLassoSelection();
+const pagesData = state.pages.map(p => ({
+bg: p.bg,
+images: JSON.parse(JSON.stringify(p.images)),
+inkDataUrl: p.inkCanvas.toDataURL('image/png')
+}));
+return {
+format: 'EasyInteractiveBoard',
+version: 1,
+name: nameOverride || state.currentBoardName || '無題の板書',
+updatedAt: Date.now(),
+pageIndex: state.pageIndex,
+pages: pagesData
+};
+}
+async function loadSerializedBoard(boardData, dbId = null, dbName = null) {
+if (!boardData || !Array.isArray(boardData.pages) || !boardData.pages.length) {
+throw new Error('無効な板書データ形式です');
+}
+commitLassoSelection();
+const loadedPages = [];
+for (const pData of boardData.pages) {
+const page = createEmptyPage(pData.bg || 'white');
+page.images = Array.isArray(pData.images) ? JSON.parse(JSON.stringify(pData.images)) : [];
+for (const im of page.images) {
+await loadImageElement(im.src);
+}
+if (pData.inkDataUrl) {
+const inkImg = await loadImageElement(pData.inkDataUrl);
+page.inkCanvas.getContext('2d').drawImage(inkImg, 0, 0, LOGICAL_W, LOGICAL_H);
+}
+loadedPages.push(page);
+}
+state.pages = loadedPages;
+state.pageIndex = Math.min(boardData.pageIndex || 0, loadedPages.length - 1);
+state.currentBoardId = dbId;
+state.currentBoardName = dbName || boardData.name || '無題の板書';
+renderAll();
+}
+async function renderCompositePageCanvas(page) {
+const out = createOffscreenCanvas();
+const ctx = out.getContext('2d');
+if (page.bg === 'blackboard') {
+ctx.fillStyle = '#14452f';
+ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+} else {
+ctx.fillStyle = '#ffffff';
+ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+}
+if (page.bg === 'grid') {
+ctx.strokeStyle = '#cbd5e1';
+ctx.lineWidth = 1;
+ctx.beginPath();
+for (let x = 0; x <= LOGICAL_W; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, LOGICAL_H); }
+for (let y = 0; y <= LOGICAL_H; y += 40) { ctx.moveTo(0, y); ctx.lineTo(LOGICAL_W, y); }
+ctx.stroke();
+} else if (page.bg === 'lines') {
+ctx.strokeStyle = '#94a3b8';
+ctx.lineWidth = 1.5;
+ctx.beginPath();
+for (let y = 84; y <= LOGICAL_H - 56; y += 56) { ctx.moveTo(60, y); ctx.lineTo(LOGICAL_W - 60, y); }
+ctx.stroke();
+}
+for (const im of page.images) {
+const img = await loadImageElement(im.src);
+ctx.drawImage(img, im.x, im.y, im.w, im.h);
+}
+ctx.drawImage(page.inkCanvas, 0, 0);
+return out;
+}
+function downloadBlob(blob, filename) {
+const url = URL.createObjectURL(blob);
+const a = document.createElement('a');
+a.href = url;
+a.download = filename;
+document.body.appendChild(a);
+a.click();
+document.body.removeChild(a);
+setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+function exportEboardFile() {
+const data = serializeCurrentBoard();
+const json = JSON.stringify(data);
+const blob = new Blob([json], { type: 'application/json' });
+const safeName = (data.name || 'board').replace(/[\/:*?"<>|]/g, '_');
+downloadBlob(blob, ${safeName}.eboard);
+showToast(${safeName}.eboard を出力しました);
+}
+async function importEboardFile(file) {
+try {
+const text = await readFileAsText(file);
+const parsed = JSON.parse(text);
+const baseName = file.name.replace(/.(eboard|json)$/i, '');
+await loadSerializedBoard(parsed, null, parsed.name || baseName);
+showToast(「${state.currentBoardName}」を読み込みました);
+} catch (err) {
+alert('ファイルの読み込みに失敗しました: ' + err.message);
+}
+}
+async function exportToLocalFolder() {
+commitLassoSelection();
+const boardData = serializeCurrentBoard();
+const safeName = (boardData.name || 'board').replace(/[\/:*?"<>|]/g, '_');
+if ('showDirectoryPicker' in window) {
+try {
+const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+const subDir = await dirHandle.getDirectoryHandle(safeName, { create: true });
+const eboardHandle = await subDir.getFileHandle(${safeName}.eboard, { create: true });
+const w1 = await eboardHandle.createWritable();
+await w1.write(JSON.stringify(boardData));
+await w1.close();
+for (let i = 0; i < state.pages.length; i++) {
+const comp = await renderCompositePageCanvas(state.pages[i]);
+const blob = await new Promise(res => comp.toBlob(res, 'image/png'));
+const pngHandle = await subDir.getFileHandle(page_${String(i + 1).padStart(2, '0')}.png, { create: true });
+const w2 = await pngHandle.createWritable();
+await w2.write(blob);
+await w2.close();
+}
+showToast(フォルダ「${safeName}」へ全ページPNG＋.eboardを書き出しました);
+return;
+} catch (err) {
+if (err && err.name === 'AbortError') return;
+}
+}
+// 非対応ブラウザ向けフォールバック連続ダウンロード
+downloadBlob(new Blob([JSON.stringify(boardData)], { type: 'application/json' }), ${safeName}.eboard);
+for (let i = 0; i < state.pages.length; i++) {
+const comp = await renderCompositePageCanvas(state.pages[i]);
+const blob = await new Promise(res => comp.toBlob(res, 'image/png'));
+downloadBlob(blob, ${safeName}_page_${String(i + 1).padStart(2, '0')}.png);
+await new Promise(r => setTimeout(r, 250));
+}
+showToast('全ページPNGと.eboardファイルをダウンロードしました');
+}
+/* ================= Windows エクスプローラー風 フォルダ＆データ管理 ================= */
+const explorer = {
+currentFolderId: ROOT_ID,
+selectedItemId: null,
+expandedFolders: new Set([ROOT_ID]),
+draggedItemId: null
+};
+function formatDate(ts) {
+const d = new Date(ts || Date.now());
+const pad = (n) => String(n).padStart(2, '0');
+return ${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())};
+}
+function formatBytes(bytes) {
+if (!bytes) return '-';
+if (bytes < 1024) return bytes + ' B';
+if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+async function renderExplorer() {
+const items = await DB.getAll();
+const itemMap = new Map(items.map(it => [it.id, it]));
+if (!itemMap.has(explorer.currentFolderId)) {
+explorer.currentFolderId = ROOT_ID;
+}
+// 1. パンくずリスト
+const bcEl = $('expBreadcrumbs');
+if (bcEl) {
+bcEl.innerHTML = '';
+const chain = [];
+let cur = explorer.currentFolderId;
+while (cur) {
+if (cur === ROOT_ID) {
+chain.unshift({ id: ROOT_ID, name: 'マイ板書' });
+break;
+}
+const node = itemMap.get(cur);
+if (!node) break;
+chain.unshift({ id: node.id, name: node.name });
+cur = node.parentId;
+}
+chain.forEach((c, idx) => {
+if (idx > 0) {
+const sep = document.createElement('span');
+sep.textContent = '>';
+sep.style.color = '#94a3b8';
+bcEl.appendChild(sep);
+}
+const span = document.createElement('span');
+span.className = 'crumb';
+span.textContent = idx === 0 ? 🏠 ${c.name} : c.name;
+span.onclick = () => {
+explorer.currentFolderId = c.id;
+explorer.selectedItemId = null;
+renderExplorer();
+};
+bcEl.appendChild(span);
+});
+}
+// 2. 左ペイン：階層ツリー
+const treeEl = $('expTree');
+if (treeEl) {
+treeEl.innerHTML = '';
+const folders = items.filter(it => it.type === 'folder');
+function buildTreeNodes(parentId, depth) {
+const children = folders.filter(f => f.parentId === parentId).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
 const row = document.createElement('div');
-row.className = 'tree-item' + (item.id === currentBoardId || item.id === selectedFolderId ? ' active' : '');
-row.draggable = true;
-row.ondragstart = (e) => {
-draggedItemId = item.id;
+row.className = 'tree-node' + (explorer.currentFolderId === parentId ? ' selected' : '');
+row.style.paddingLeft = (8 + depth * 16) + 'px';
+const isExpanded = explorer.expandedFolders.has(parentId);
+const toggle = document.createElement('span');
+toggle.textContent = children.length ? (isExpanded ? '▾' : '▸') : '・';
+toggle.style.width = '14px';
+toggle.onclick = (e) => {
 e.stopPropagation();
+if (explorer.expandedFolders.has(parentId)) explorer.expandedFolders.delete(parentId);
+else explorer.expandedFolders.add(parentId);
+renderExplorer();
 };
-if (item.type === 'folder') {
-row.ondragover = (e) => { e.preventDefault(); row.classList.add('drag-over'); };
+const label = document.createElement('span');
+const folderName = parentId === ROOT_ID ? 'マイ板書' : (itemMap.get(parentId)?.name || 'フォルダ');
+label.textContent = 📁 ${folderName};
+row.appendChild(toggle);
+row.appendChild(label);
+row.onclick = () => {
+explorer.currentFolderId = parentId;
+explorer.selectedItemId = null;
+explorer.expandedFolders.add(parentId);
+renderExplorer();
+};
+// フォルダへのドロップ移動受け入れ
+row.ondragover = (e) => {
+e.preventDefault();
+row.classList.add('drag-over');
+};
 row.ondragleave = () => row.classList.remove('drag-over');
 row.ondrop = async (e) => {
 e.preventDefault();
-e.stopPropagation();
 row.classList.remove('drag-over');
-if (draggedItemId && draggedItemId !== item.id && !isDescendant(draggedItemId, item.id)) {
-await db.items.update(draggedItemId, { parentId: item.id });
-await db.items.update(item.id, { isOpen: true });
-items = await db.items.toArray();
-renderTree();
-const cur = items.find(i => i.id === currentBoardId);
-if (cur) updateBreadcrumb(cur);
+if (explorer.draggedItemId && explorer.draggedItemId !== parentId) {
+await moveItemToFolder(explorer.draggedItemId, parentId);
 }
 };
+treeEl.appendChild(row);
+if (isExpanded) {
+for (const ch of children) {
+buildTreeNodes(ch.id, depth + 1);
 }
-const iconName = item.type === 'folder' ? (item.isOpen ? 'folder-open' : 'folder') : 'presentation';
-row.innerHTML = <div class="tree-label"> <i data-lucide="${iconName}" size="15"></i> <span>${item.name}</span> </div> <span class="item-del" title="削除"><i data-lucide="x" size="14"></i></span>;
-row.querySelector('.tree-label').onclick = () => {
-if (item.type === 'folder') {
-item.isOpen = !item.isOpen;
-selectedFolderId = item.id;
-db.items.update(item.id, { isOpen: item.isOpen });
-renderTree();
+}
+}
+buildTreeNodes(ROOT_ID, 0);
+}
+// 3. 右ペイン：アイテム一覧
+const listBody = $('expListBody');
+const searchQuery = ($('expSearchInput')?.value || '').trim().toLowerCase();
+if (listBody) {
+listBody.innerHTML = '';
+let children = items.filter(it => it.parentId === explorer.currentFolderId);
+if (searchQuery) {
+children = children.filter(it => it.name.toLowerCase().includes(searchQuery));
+}
+children.sort((a, b) => {
+if (a.type === 'folder' && b.type !== 'folder') return -1;
+if (a.type !== 'folder' && b.type === 'folder') return 1;
+return b.updatedAt - a.updatedAt;
+});
+if (!children.length) {
+const tr = document.createElement('tr');
+tr.innerHTML = <td colspan="4" style="text-align:center;color:#94a3b8;padding:32px;">フォルダは空です</td>;
+listBody.appendChild(tr);
 } else {
-selectedFolderId = item.parentId;
-openBoard(item.id);
+for (const it of children) {
+const tr = document.createElement('tr');
+tr.className = 'exp-row' + (explorer.selectedItemId === it.id ? ' selected' : '');
+tr.draggable = true;
+let icon = '📄';
+let typeLabel = '不明';
+let sizeLabel = '-';
+if (it.type === 'folder') {
+icon = '📁';
+typeLabel = 'フォルダ';
+} else if (it.type === 'board') {
+icon = '🖥';
+typeLabel = '板書データ';
+sizeLabel = ${it.pageCount || 1} ページ;
+} else if (it.type === 'image') {
+icon = '🖼';
+typeLabel = '画像ファイル';
+sizeLabel = formatBytes(it.size);
+}
+tr.innerHTML = `
+icon {escapeHtml(it.name)}
+${typeLabel}
+${sizeLabel}
+${formatDate(it.updatedAt)}
+`;
+tr.onclick = () => {
+explorer.selectedItemId = it.id;
+updateExplorerButtons(it);
+renderExplorer();
+};
+tr.ondblclick = async () => {
+if (it.type === 'folder') {
+explorer.currentFolderId = it.id;
+explorer.selectedItemId = null;
+explorer.expandedFolders.add(it.id);
+renderExplorer();
+} else if (it.type === 'board') {
+await loadSerializedBoard(it.data, it.id, it.name);
+closeExplorer();
+showToast(板書「${it.name}」を開きました);
+} else if (it.type === 'image') {
+await insertImageDataUrl(it.dataUrl);
+closeExplorer();
 }
 };
-row.querySelector('.item-del').onclick = async (e) => {
-e.stopPropagation();
-if (!confirm(「${item.name}」を削除しますか？)) return;
-await deleteRecursive(item.id);
-items = await db.items.toArray();
-renderTree();
+tr.ondragstart = () => { explorer.draggedItemId = it.id; };
+if (it.type === 'folder') {
+tr.ondragover = (e) => { e.preventDefault(); tr.classList.add('drag-over'); };
+tr.ondragleave = () => tr.classList.remove('drag-over');
+tr.ondrop = async (e) => {
+e.preventDefault();
+tr.classList.remove('drag-over');
+if (explorer.draggedItemId && explorer.draggedItemId !== it.id) {
+await moveItemToFolder(explorer.draggedItemId, it.id);
+}
 };
-wrapper.appendChild(row);
-if (item.type === 'folder' && item.isOpen) {
-wrapper.appendChild(buildNodes(item.id));
 }
-});
-return wrapper;
+listBody.appendChild(tr);
 }
-container.appendChild(buildNodes(null));
-lucide.createIcons();
 }
-async function deleteRecursive(id) {
-const children = items.filter(i => i.parentId === id);
-for (const c of children) await deleteRecursive(c.id);
-await db.items.delete(id);
 }
-async function createNewItem(type) {
-const label = type === 'folder' ? '新しいフォルダ名' : '新しい黒板ノート名';
-const name = prompt(label, type === 'folder' ? '新規フォルダ' : 板書 ${new Date().toLocaleDateString()});
-if (!name) return;
-const newItem = {
-id: ${type}_${Date.now()},
-parentId: selectedFolderId || null,
-type: type,
-name: name,
-isOpen: true,
-bgType: currentBgType,
-pages: [null],
-updatedAt: Date.now()
+const selItem = explorer.selectedItemId ? itemMap.get(explorer.selectedItemId) : null;
+updateExplorerButtons(selItem);
+}
+function escapeHtml(str) {
+return String(str).replace(/[&<>"']/g, s => ({
+'&': '&', '<': '<', '>': '>', '"': '"', "'": '''
+}[s]));
+}
+function updateExplorerButtons(selItem) {
+const btnOverwrite = $('btnExpOverwrite');
+const btnInsertImg = $('btnExpInsertImg');
+const btnRename = $('btnExpRename');
+const btnDelete = $('btnExpDelete');
+if (btnOverwrite) btnOverwrite.disabled = !(selItem && selItem.type === 'board');
+if (btnInsertImg) btnInsertImg.disabled = !(selItem && selItem.type === 'image');
+if (btnRename) btnRename.disabled = !selItem;
+if (btnDelete) btnDelete.disabled = !selItem;
+}
+async function moveItemToFolder(itemId, targetFolderId) {
+const all = await DB.getAll();
+const map = new Map(all.map(x => [x.id, x]));
+const item = map.get(itemId);
+if (!item) return;
+// 自分自身の子孫フォルダへの移動を防止
+let check = targetFolderId;
+while (check && check !== ROOT_ID) {
+if (check === itemId) {
+showToast('自分のサブフォルダには移動できません');
+return;
+}
+check = map.get(check)?.parentId;
+}
+item.parentId = targetFolderId;
+item.updatedAt = Date.now();
+await DB.put(item);
+explorer.draggedItemId = null;
+renderExplorer();
+showToast(「${item.name}」を移動しました);
+}
+async function deleteItemRecursive(itemId, allItems) {
+const children = allItems.filter(it => it.parentId === itemId);
+for (const ch of children) {
+await deleteItemRecursive(ch.id, allItems);
+}
+await DB.delete(itemId);
+}
+function openExplorer() {
+const modal = $('explorerModal');
+if (!modal) return;
+modal.style.display = 'flex';
+renderExplorer();
+}
+function closeExplorer() {
+const modal = $('explorerModal');
+if (modal) modal.style.display = 'none';
+}
+/* ================= タイマー＆ストップウォッチ ================= */
+const timerState = {
+mode: 'countdown', // 'countdown' | 'stopwatch'
+running: false,
+seconds: 180,
+intervalId: null
 };
-await db.items.add(newItem);
-items = await db.items.toArray();
-renderTree();
-if (type === 'board') openBoard(newItem.id);
+function formatTimerSeconds(totalSec) {
+const s = Math.max(0, Math.floor(totalSec));
+const m = Math.floor(s / 60);
+const r = s % 60;
+return ${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')};
 }
-function openBoard(id) {
-const board = items.find(i => i.id === id);
-if (!board) return;
-currentBoardId = board.id;
-currentBgType = board.bgType || 'green';
-document.getElementById('bg-select').value = currentBgType;
-pages = board.pages && board.pages.length > 0 ? board.pages : [null];
-loadPageFromMemory(0);
-updateBreadcrumb(board);
-renderTree();
+function updateTimerUI() {
+const disp = $('timerDisplay');
+const lbl = $('timerModeLabel');
+const presets = $('countdownPresets');
+const btnStart = $('btnTimerStartStop');
+if (disp) disp.textContent = formatTimerSeconds(timerState.seconds);
+if (lbl) lbl.textContent = timerState.mode === 'countdown' ? '⏱ カウントダウン' : '⏱ ストップウォッチ';
+if (presets) presets.style.display = timerState.mode === 'countdown' ? 'flex' : 'none';
+if (btnStart) btnStart.textContent = timerState.running ? '一時停止' : 'スタート';
 }
-function updateBreadcrumb(board) {
-const names = [board.name];
-let pid = board.parentId;
-while (pid) {
-const parent = items.find(i => i.id === pid);
-if (parent) { names.unshift(parent.name); pid = parent.parentId; }
-else break;
-}
-document.getElementById('breadcrumb').textContent = names.join('  >  ');
-}
-async function autoSaveCurrentBoard() {
-if (!currentBoardId) return;
-saveCurrentPageToMemory();
-await db.items.update(currentBoardId, {
-pages: pages,
-bgType: currentBgType,
-updatedAt: Date.now()
-});
-}
-function exportPNG() {
-const link = document.createElement('a');
-const title = document.getElementById('breadcrumb').textContent.split('>').pop().trim() || 'blackboard';
-link.download = ${title}_P${currentPageIndex + 1}.png;
-link.href = canvas.toDataURL({ format: 'png', multiplier: 2 });
-link.click();
-}
-async function exportPDF() {
-saveCurrentPageToMemory();
-const { jsPDF } = window.jspdf;
-const pdf = new jsPDF({ orientation: 'landscape', unit: 'px', format: [canvas.width, canvas.height] });
-const tempCanvas = new fabric.StaticCanvas(null, { width: canvas.width, height: canvas.height });
-for (let i = 0; i < pages.length; i++) {
-if (i > 0) pdf.addPage([canvas.width, canvas.height], 'landscape');
-await new Promise(resolve => {
-tempCanvas.clear();
-if (pages[i]) {
-tempCanvas.loadFromJSON(pages[i], () => {
-applyCanvasBackground(currentBgType, tempCanvas, resolve);
-});
-} else {
-applyCanvasBackground(currentBgType, tempCanvas, resolve);
-}
-});
-const imgData = tempCanvas.toDataURL({ format: 'jpeg', quality: 0.9 });
-pdf.addImage(imgData, 'JPEG', 0, 0, canvas.width, canvas.height);
-}
-const title = document.getElementById('breadcrumb').textContent.split('>').pop().trim() || 'blackboard';
-pdf.save(${title}.pdf);
-}
-async function exportBackup() {
-await autoSaveCurrentBoard();
-const allData = await db.items.toArray();
-const blob = new Blob([JSON.stringify(allData)], { type: "application/json" });
-const link = document.createElement("a");
-link.href = URL.createObjectURL(blob);
-link.download = blackboard_backup_${new Date().toISOString().slice(0,10)}.json;
-link.click();
-}
-function importBackup(e) {
-const file = e.target.files[0];
-if (!file) return;
-const reader = new FileReader();
-reader.onload = async (ev) => {
+function playAlarmBeep() {
 try {
-const imported = JSON.parse(ev.target.result);
-if (!Array.isArray(imported)) throw new Error();
-if (!confirm("現在のデータを上書きしてバックアップを復元しますか？")) return;
-await db.items.clear();
-await db.items.bulkAdd(imported);
-items = await db.items.toArray();
-renderTree();
-const firstBoard = items.find(i => i.type === 'board');
-if (firstBoard) openBoard(firstBoard.id);
-alert("復元が完了しました。");
-} catch {
-alert("無効なバックアップファイルです。");
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const ctx = new AudioCtx();
+[0, 0.25, 0.5].forEach(delay => {
+const osc = ctx.createOscillator();
+const gain = ctx.createGain();
+osc.type = 'square';
+osc.frequency.value = 880;
+gain.gain.setValueAtTime(0.15, ctx.currentTime + delay);
+gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.18);
+osc.connect(gain);
+gain.connect(ctx.destination);
+osc.start(ctx.currentTime + delay);
+osc.stop(ctx.currentTime + delay + 0.19);
+});
+} catch (_) {}
 }
+function stopTimerInterval() {
+if (timerState.intervalId) {
+clearInterval(timerState.intervalId);
+timerState.intervalId = null;
+}
+timerState.running = false;
+$('timerWidget')?.classList.remove('alarm-flash');
+updateTimerUI();
+}
+function toggleTimerStartStop() {
+if (timerState.running) {
+stopTimerInterval();
+return;
+}
+$('timerWidget')?.classList.remove('alarm-flash');
+timerState.running = true;
+updateTimerUI();
+timerState.intervalId = setInterval(() => {
+if (timerState.mode === 'countdown') {
+if (timerState.seconds > 0) {
+timerState.seconds--;
+updateTimerUI();
+if (timerState.seconds === 0) {
+stopTimerInterval();
+$('timerWidget')?.classList.add('alarm-flash');
+playAlarmBeep();
+}
+}
+} else {
+timerState.seconds++;
+updateTimerUI();
+}
+}, 1000);
+}
+/* ================= UIイベント結線（安全ガード付き） ================= */
+function bindUIEvents() {
+// ツール切替
+document.querySelectorAll('[data-tool]').forEach(btn => {
+on(btn, 'click', () => {
+commitLassoSelection();
+commitTextInput();
+state.tool = btn.getAttribute('data-tool');
+document.querySelectorAll('[data-tool]').forEach(b => b.classList.remove('active'));
+btn.classList.add('active');
+});
+});
+// 色選択
+document.querySelectorAll('.color-dot').forEach(dot => {
+on(dot, 'click', () => {
+state.color = dot.getAttribute('data-color');
+document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+dot.classList.add('active');
+});
+});
+on($('customColorPicker'), 'input', (e) => {
+state.color = e.target.value;
+document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+});
+// 太さ選択
+document.querySelectorAll('.size-btn').forEach(btn => {
+on(btn, 'click', () => {
+state.size = Number(btn.getAttribute('data-size')) || 3;
+document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+btn.classList.add('active');
+});
+});
+// 背景切替
+const setBg = (bgType) => {
+pushUndoSnapshot();
+const page = getCurrentPage();
+page.bg = bgType;
+if (bgType === 'blackboard') {
+state.color = '#ffffff';
+document.querySelectorAll('.color-dot').forEach(d => {
+d.classList.toggle('active', d.getAttribute('data-color') === '#ffffff');
+});
+}
+renderAll();
 };
-reader.readAsText(file);
+on($('btnBgWhite'), 'click', () => setBg('white'));
+on($('btnBgGrid'), 'click', () => setBg('grid'));
+on($('btnBgLines'), 'click', () => setBg('lines'));
+on($('btnBgBlackboard'), 'click', () => setBg('blackboard'));
+// スポットライト
+on($('btnSpotlight'), 'click', () => {
+state.spotlight.active = !state.spotlight.active;
+$('btnSpotlight')?.classList.toggle('active', state.spotlight.active);
+renderUI();
+});
+// 投げ縄削除ボタン & キーボードショートカット
+on($('lassoDeleteBtn'), 'click', deleteLassoSelection);
+on(window, 'keydown', (e) => {
+if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+if ((e.key === 'Delete' || e.key === 'Backspace') && state.lasso.box) {
+e.preventDefault();
+deleteLassoSelection();
+}
+});
+// テキスト確定・取消
+on($('btnTextOk'), 'click', commitTextInput);
+on($('btnTextCancel'), 'click', () => {
+const box = $('textInputBox');
+if (box) box.style.display = 'none';
+state.textPending = null;
+});
+// 画像挿入（ファイル選択・ドラッグ＆ドロップ・Ctrl+Vペースト）
+on(('btnInsertImage'), 'click', () => ('hiddenImageInput')?.click());
+on($('hiddenImageInput'), 'change', async (e) => {
+const files = Array.from(e.target.files || []);
+for (const f of files) {
+if (f.type.startsWith('image/')) {
+const dataUrl = await readFileAsDataURL(f);
+await insertImageDataUrl(dataUrl);
+}
+}
 e.target.value = '';
+});
+on(window, 'dragover', (e) => e.preventDefault());
+on(window, 'drop', async (e) => {
+if ($('explorerModal')?.style.display === 'flex') return;
+e.preventDefault();
+const files = Array.from(e.dataTransfer?.files || []);
+for (const f of files) {
+if (f.name.endsWith('.eboard') || f.name.endsWith('.json')) {
+await importEboardFile(f);
+} else if (f.type.startsWith('image/')) {
+const dataUrl = await readFileAsDataURL(f);
+await insertImageDataUrl(dataUrl);
 }
-function toggleShade() {
-const shade = document.getElementById('shade-overlay');
-const isVisible = shade.style.display === 'block';
-shade.style.display = isVisible ? 'none' : 'block';
-if (!isVisible && shade.style.height === '') shade.style.height = '45%';
 }
-const shadeEl = document.getElementById('shade-overlay');
-let draggingShade = false;
-shadeEl.addEventListener('pointerdown', () => draggingShade = true);
-window.addEventListener('pointermove', (e) => {
-if (!draggingShade) return;
-const h = Math.max(20, Math.min(window.innerHeight - 60, e.clientY - 46));
-shadeEl.style.height = h + 'px';
 });
-window.addEventListener('pointerup', () => draggingShade = false);
-const toolbar = document.getElementById('epson-toolbar');
-const handle = document.getElementById('drag-handle');
-let draggingBar = false, offsetX = 0, offsetY = 0;
-handle.addEventListener('pointerdown', (e) => {
-draggingBar = true;
-const rect = toolbar.getBoundingClientRect();
-offsetX = e.clientX - rect.left;
-offsetY = e.clientY - rect.top;
-toolbar.style.transform = 'none';
-toolbar.style.left = rect.left + 'px';
-toolbar.style.top = rect.top + 'px';
-toolbar.style.bottom = 'auto';
+on(window, 'paste', async (e) => {
+const items = Array.from(e.clipboardData?.items || []);
+for (const item of items) {
+if (item.type.startsWith('image/')) {
+const file = item.getAsFile();
+if (file) {
+const dataUrl = await readFileAsDataURL(file);
+await insertImageDataUrl(dataUrl);
+}
+}
+}
 });
-window.addEventListener('pointermove', (e) => {
-if (!draggingBar) return;
-toolbar.style.left = (e.clientX - offsetX) + 'px';
-toolbar.style.top = (e.clientY - offsetY) + 'px';
+// ページ操作・Undo/Redo・全消去
+on($('btnUndo'), 'click', async () => {
+commitLassoSelection();
+const page = getCurrentPage();
+if (!page.undoStack.length) return;
+const currentSnap = {
+inkDataUrl: page.inkCanvas.toDataURL('image/png'),
+images: JSON.parse(JSON.stringify(page.images)),
+bg: page.bg
+};
+page.redoStack.push(currentSnap);
+const prev = page.undoStack.pop();
+await restoreSnapshot(prev);
 });
-window.addEventListener('pointerup', () => draggingBar = false);
-initStorage();
+on($('btnRedo'), 'click', async () => {
+commitLassoSelection();
+const page = getCurrentPage();
+if (!page.redoStack.length) return;
+const currentSnap = {
+inkDataUrl: page.inkCanvas.toDataURL('image/png'),
+images: JSON.parse(JSON.stringify(page.images)),
+bg: page.bg
+};
+page.undoStack.push(currentSnap);
+const next = page.redoStack.pop();
+await restoreSnapshot(next);
+});
+on($('btnPrevPage'), 'click', () => {
+if (state.pageIndex > 0) {
+commitLassoSelection();
+state.pageIndex--;
+renderAll();
+}
+});
+on($('btnNextPage'), 'click', () => {
+if (state.pageIndex < state.pages.length - 1) {
+commitLassoSelection();
+state.pageIndex++;
+renderAll();
+}
+});
+on($('btnAddPage'), 'click', () => {
+commitLassoSelection();
+const curBg = getCurrentPage().bg;
+state.pages.push(createEmptyPage(curBg));
+state.pageIndex = state.pages.length - 1;
+renderAll();
+showToast(ページ ${state.pages.length} を追加しました);
+});
+on($('btnClearPage'), 'click', () => {
+commitLassoSelection();
+pushUndoSnapshot();
+const page = getCurrentPage();
+page.inkCanvas.getContext('2d').clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+page.images = [];
+renderAll();
+showToast('現在のページを全消去しました');
+});
+// ファイル入出力・PCフォルダ書き出し
+on($('btnExportFile'), 'click', exportEboardFile);
+on(('btnImportFile'), 'click', () => ('hiddenEboardInput')?.click());
+on($('hiddenEboardInput'), 'change', async (e) => {
+const f = e.target.files?.[0];
+if (f) await importEboardFile(f);
+e.target.value = '';
+});
+on($('btnExportFolder'), 'click', exportToLocalFolder);
+// クイック保存（既に紐づいている板書があれば上書き、なければエクスプローラー保存へ）
+on($('btnQuickSave'), 'click', async () => {
+if (state.currentBoardId) {
+const existing = await DB.get(state.currentBoardId);
+if (existing) {
+const data = serializeCurrentBoard(existing.name);
+existing.data = data;
+existing.pageCount = state.pages.length;
+existing.updatedAt = Date.now();
+await DB.put(existing);
+showToast(「${existing.name}」を上書き保存しました);
+return;
+}
+}
+openExplorer();
+});
+// エクスプローラー操作
+on($('btnExplorer'), 'click', openExplorer);
+on($('btnCloseExplorer'), 'click', closeExplorer);
+on($('expSearchInput'), 'input', renderExplorer);
+on($('btnExpNewFolder'), 'click', async () => {
+const name = prompt('新しいフォルダ名を入力してください:', '新しいフォルダ');
+if (!name || !name.trim()) return;
+const folder = {
+id: 'fld_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+parentId: explorer.currentFolderId,
+type: 'folder',
+name: name.trim(),
+updatedAt: Date.now()
+};
+await DB.put(folder);
+explorer.expandedFolders.add(explorer.currentFolderId);
+renderExplorer();
+});
+on($('btnExpSaveCurrent'), 'click', async () => {
+const defaultName = state.currentBoardName || 板書_${new Date().toLocaleDateString('ja-JP')};
+const name = prompt('保存する板書名を入力してください:', defaultName);
+if (!name || !name.trim()) return;
+const cleanName = name.trim();
+const data = serializeCurrentBoard(cleanName);
+const id = 'brd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+const item = {
+id,
+parentId: explorer.currentFolderId,
+type: 'board',
+name: cleanName,
+pageCount: state.pages.length,
+data,
+updatedAt: Date.now()
+};
+await DB.put(item);
+state.currentBoardId = id;
+state.currentBoardName = cleanName;
+renderExplorer();
+showToast(「${cleanName}」を保存しました);
+});
+on($('btnExpOverwrite'), 'click', async () => {
+if (!explorer.selectedItemId) return;
+const item = await DB.get(explorer.selectedItemId);
+if (!item || item.type !== 'board') return;
+item.data = serializeCurrentBoard(item.name);
+item.pageCount = state.pages.length;
+item.updatedAt = Date.now();
+await DB.put(item);
+state.currentBoardId = item.id;
+state.currentBoardName = item.name;
+renderExplorer();
+showToast(「${item.name}」に上書き保存しました);
+});
+on(('btnExpUploadImg'), 'click', () => ('hiddenExpImgInput')?.click());
+on($('hiddenExpImgInput'), 'change', async (e) => {
+const files = Array.from(e.target.files || []);
+for (const f of files) {
+if (!f.type.startsWith('image/')) continue;
+const dataUrl = await readFileAsDataURL(f);
+await DB.put({
+id: 'imgitem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+parentId: explorer.currentFolderId,
+type: 'image',
+name: f.name,
+size: f.size,
+dataUrl,
+updatedAt: Date.now()
+});
+}
+e.target.value = '';
+renderExplorer();
+showToast('画像をフォルダへ格納しました');
+});
+on($('btnExpInsertImg'), 'click', async () => {
+if (!explorer.selectedItemId) return;
+const item = await DB.get(explorer.selectedItemId);
+if (item && item.type === 'image') {
+await insertImageDataUrl(item.dataUrl);
+closeExplorer();
+}
+});
+on($('btnExpRename'), 'click', async () => {
+if (!explorer.selectedItemId) return;
+const item = await DB.get(explorer.selectedItemId);
+if (!item) return;
+const nextName = prompt('新しい名前を入力してください:', item.name);
+if (!nextName || !nextName.trim()) return;
+item.name = nextName.trim();
+if (item.type === 'board' && item.data) item.data.name = item.name;
+item.updatedAt = Date.now();
+await DB.put(item);
+if (state.currentBoardId === item.id) state.currentBoardName = item.name;
+renderExplorer();
+});
+on($('btnExpDelete'), 'click', async () => {
+if (!explorer.selectedItemId) return;
+const all = await DB.getAll();
+const target = all.find(x => x.id === explorer.selectedItemId);
+if (!target) return;
+if (!confirm(「${target.name}」を削除しますか？)) return;
+await deleteItemRecursive(target.id, all);
+if (state.currentBoardId === target.id) state.currentBoardId = null;
+explorer.selectedItemId = null;
+renderExplorer();
+showToast('削除しました');
+});
+// タイマー＆ストップウォッチ
+on($('btnTimerToggle'), 'click', () => {
+const w = $('timerWidget');
+if (!w) return;
+const isShow = w.style.display === 'flex';
+w.style.display = isShow ? 'none' : 'flex';
+updateTimerUI();
+});
+on($('btnTimerClose'), 'click', () => {
+stopTimerInterval();
+const w = $('timerWidget');
+if (w) w.style.display = 'none';
+});
+on($('btnTimerModeSwitch'), 'click', () => {
+stopTimerInterval();
+timerState.mode = timerState.mode === 'countdown' ? 'stopwatch' : 'countdown';
+timerState.seconds = timerState.mode === 'countdown' ? 180 : 0;
+updateTimerUI();
+});
+document.querySelectorAll('[data-addsec]').forEach(btn => {
+on(btn, 'click', () => {
+if (timerState.mode !== 'countdown') return;
+$('timerWidget')?.classList.remove('alarm-flash');
+timerState.seconds += Number(btn.getAttribute('data-addsec')) || 0;
+updateTimerUI();
+});
+});
+on($('btnTimerStartStop'), 'click', toggleTimerStartStop);
+on($('btnTimerReset'), 'click', () => {
+stopTimerInterval();
+timerState.seconds = timerState.mode === 'countdown' ? 180 : 0;
+updateTimerUI();
+});
+// タイマーウィジェットのドラッグ移動
+const timerHeader = $('timerHeader');
+const timerWidget = $('timerWidget');
+let timerDrag = null;
+on(timerHeader, 'pointerdown', (e) => {
+if (e.target.tagName === 'BUTTON') return;
+const rect = timerWidget.getBoundingClientRect();
+timerDrag = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+timerHeader.setPointerCapture(e.pointerId);
+});
+on(timerHeader, 'pointermove', (e) => {
+if (!timerDrag) return;
+timerWidget.style.left = Math.max(0, Math.min(window.innerWidth - 240, e.clientX - timerDrag.dx)) + 'px';
+timerWidget.style.top = Math.max(0, Math.min(window.innerHeight - 140, e.clientY - timerDrag.dy)) + 'px';
+timerWidget.style.right = 'auto';
+});
+on(timerHeader, 'pointerup', () => { timerDrag = null; });
+// キャンバスポインターイベント
+on(uiCanvas, 'pointerdown', handlePointerDown);
+on(window, 'pointermove', handlePointerMove);
+on(window, 'pointerup', handlePointerUp);
+on(window, 'resize', resizeViewports);
+}
+/* ================= アプリケーション初期化 ================= */
+async function initApp() {
+try {
+await DB.init();
+} catch (err) {
+console.error('IndexedDB初期化エラー:', err);
+showToast('警告: IndexedDBが利用できない環境です');
+}
+state.pages = [createEmptyPage('white')];
+state.pageIndex = 0;
+bindUIEvents();
+resizeViewports();
+}
+if (document.readyState === 'loading') {
+document.addEventListener('DOMContentLoaded', initApp, { once: true });
+} else {
+initApp();
+}
+})();
 
 
